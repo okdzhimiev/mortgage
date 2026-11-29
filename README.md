@@ -1,15 +1,14 @@
 # Mortgage Calculator
 
-An interest loss assessment SPA.
+An interest loss assessment SPA - html/css/js + interactive svg chart.
 
-Html/css/js + svg chart. No deps, no building.
+Safe. No 3rd party deps, no building, no webserver is required. Simply open index.html as a file in the browser and it will work.
+
+Personal data stays in your browser and not sent anywhere.
 
 **Live:** https://okdzhimiev.github.io/mortgage/?loan=700000&apr=7
 
 ![Screenshot](screenshot.png)
-
-## Use
-Open `index.html` in any browser. No webserver is needed.
 
 ## Features
 - **Inputs:** loan amount, APR, term, current payment #, extra principal ($/mo), and other costs ($/mo: escrow, PMI, HOA…).
