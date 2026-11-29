@@ -164,6 +164,27 @@
     }
     #chart-container {
       margin-bottom: 1rem;
+      position: relative;
+    }
+    .hint {
+      position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+      pointer-events: none;
+      /* frosted glass: the chart shows through, blurred */
+      background: rgba(255, 255, 255, 0.55);
+      -webkit-backdrop-filter: blur(10px) saturate(1.5);
+      backdrop-filter: blur(10px) saturate(1.5);
+      border: 1px solid rgba(0, 0, 0, 0.08);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+      color: #374151; font-size: 0.85rem; font-weight: 500;
+      padding: 0.45rem 0.9rem; border-radius: 999px;
+      white-space: nowrap;
+      transition: opacity 0.6s;
+    }
+    .hint.gone { opacity: 0; }
+    .hint .touch { display: none; }
+    @media (hover: none) {
+      .hint .mouse { display: none; }
+      .hint .touch { display: inline; }
     }
     #chart {
       touch-action: pan-y; /* horizontal finger drags scrub the chart; vertical still scrolls the page */
@@ -281,6 +302,7 @@
 
   <div id="chart-container">
     <h3 style="color: #374151;">Amortization Chart</h3>
+    <div class="hint" id="hint"><span class="mouse">Hover to interact</span><span class="touch">Tap to interact</span></div>
     <svg id="chart" viewBox="0 0 800 500" preserveAspectRatio="xMinYMid meet"></svg>
   </div>
 
@@ -448,6 +470,12 @@
       }
       chartEl.style.height = `${chartH}px`;
       chartEl.setAttribute('viewBox', `0 0 ${chartW} ${chartH}`);
+      // centre the "to interact" hint on the drawing (the viewBox may be narrower than the svg box)
+      const hintEl = document.getElementById('hint');
+      const svgBox = chartEl.getBoundingClientRect();
+      const boxOrigin = hintEl.offsetParent.getBoundingClientRect();
+      hintEl.style.left = `${svgBox.left - boxOrigin.left + chartW / 2 * Math.min(1, svgBox.width / chartW)}px`;
+      hintEl.style.top = `${svgBox.top - boxOrigin.top + chartH / 2}px`;
       const width = chartW;
       const height = chartH;
       const margin = 40;
@@ -844,6 +872,11 @@
       chartEl.onpointerleave = (e) => { if (e.pointerType === 'mouse') handleMouseLeave(); };
       chartEl.onpointercancel = handleMouseLeave; // the browser took over to scroll
     }
+
+    // "Hover/Tap to interact" overlay: fades away on the first touch of the chart
+    const hideHint = () => document.getElementById('hint').classList.add('gone');
+    document.getElementById('chart').addEventListener('pointermove', hideHint, { once: true });
+    document.getElementById('chart').addEventListener('pointerdown', hideHint, { once: true });
 
     document.addEventListener('pointerdown', (e) => {
       if (e.pointerType !== 'mouse' && !chartEl.contains(e.target)) handleMouseLeave();
