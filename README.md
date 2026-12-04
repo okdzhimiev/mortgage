@@ -29,6 +29,7 @@ Personal data stays in your browser and not sent anywhere.
   - A line marking the current payment.
   - **Hover:** shows interest and principal summed from the current payment to the hover point, and from there to payoff. Small markers show each range.
 - **Shareable links:** the main inputs are kept in the URL.
+- **Average I curve, Ī** (add `&avg` to the URL, e.g. https://okdzhimiev.github.io/mortgage/?loan=700000&apr=7&avg): a dashed line of (interest + other costs) paid to date divided by the number of payments; hover shows its value.
 
 ## License
 Copyright (C) 2026 Oleg Dzhimiev

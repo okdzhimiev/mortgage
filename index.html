@@ -6,7 +6,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><clipPath id='c'><rect width='32' height='32' rx='6'/></clipPath><g clip-path='url(%23c)'><rect width='32' height='32' fill='%23f87171'/><path d='M0 26Q20 23 32 4V32H0Z' fill='%2310b981'/></g></svg>">
-  <title>Mortgage Calculator v2026.11.26</title>
+  <title>Mortgage Calculator v2026.12.03</title>
   <style>
     * {
       box-sizing: border-box;
@@ -252,7 +252,7 @@
   </style>
 </head>
 <body>
-  <h1>Mortgage Calculator <span class="ver">v2026.11.26</span></h1>
+  <h1>Mortgage Calculator <span class="ver">v2026.12.03</span></h1>
 
   <div class="panels">
   <table class="tbl">
@@ -363,6 +363,11 @@
     let chartH = 500;       // chart height (viewBox units = px); smaller on phones
     let chartW = 800;       // chart viewBox width; sized so the x-axis arrow ends under the Total column
     let chartYMonthly = 0;  // y of the original P&I line, for placing hover labels
+    let avgIntr = [];       // avgIntr[i]: (interest + other costs) paid through month i + 1, divided by i + 1 payments
+    let chartYTotal = 0;    // y of the P&I + other costs line (same as chartYMonthly without other costs)
+    let chartAvgY = null;   // month index -> y of the average-interest line (null past the last payment)
+    // Average-interest curve is opt-in: ?avg (a bare flag; avg=0 or avg=false turns it off)
+    const showAvg = ((v) => v !== null && !['0', 'false'].includes(v))(new URLSearchParams(location.search).get('avg'));
 
     function getInputs() {
       return {
@@ -566,6 +571,7 @@
       // Labels: original payment at the left; each new level at the right end of its segment.
       // With other costs, a "Total Monthly" label (P&I + other) sits above the grey band.
       const bandH = otherCost / plotScale * plotHeight;
+      chartYTotal = yMonthly - bandH;
       segs.forEach((sg, k) => {
         const atLeft = k === 0 && segs.length > 1;
         const pos = atLeft ? `x="${margin + 4}"` : `x="${sg.x2 - 4}" text-anchor="end"`;
@@ -656,6 +662,16 @@
       const yPrincOf = (j) => yOf(schedule[j].principal);
       chartEl.innerHTML += wm(0.25, (j) => yOf(schedule[j].payment), yPrincOf, "#b91c1c", "Total Interest", totalInterest);
       chartEl.innerHTML += wm(0.75, yPrincOf, () => height - margin, "#047857", "Total Principal", totalPayments - totalInterest);
+      // Average interest + other costs per payment to date: cumulative (interest + other) / number of payments made
+      chartAvgY = null;
+      if (showAvg) {
+        let cum = 0;
+        avgIntr = schedule.map((m, i) => (cum += m.interest + otherCost) / (i + 1));
+        const avgEnd = paidOffEarly && lastIdx > 0 ? lastIdx - 1 : lastIdx; // skip a partial final payment
+        chartAvgY = (i) => (i <= avgEnd ? yOf(avgIntr[i]) : null);
+        const avgPts = points.filter((p) => p.i <= avgEnd).map((p) => `${p.x.toFixed(1)} ${yOf(avgIntr[p.i]).toFixed(1)}`);
+        chartEl.innerHTML += `<path d="M ${avgPts.join(' L ')}" fill="none" stroke="#7f1d1d" stroke-width="1" stroke-dasharray="4,3" pointer-events="none"/>`;
+      }
       const paymentNumElChart = document.getElementById('paymentNum');
       const currentPaymentChart = Math.max(1, parseInt(paymentNumElChart ? paymentNumElChart.value : '0') || 0);
       const highlightFrac = Math.min(1, (currentPaymentChart - 1) / maxMonth);
@@ -747,6 +763,7 @@
           hoverLabelsG.appendChild(t);
         }
         hoverLabelsG.appendChild(document.createElementNS(ns0, "g")); // range markers
+        hoverLabelsG.appendChild(document.createElementNS(ns0, "g")); // average-interest dot + value
         chartEl.appendChild(hoverLabelsG);
       }
       const yIntr = chartYMonthly + 26; // just below the monthly payment line
@@ -781,6 +798,24 @@
         if (svgX < chartEndX - 10) marks += tri(svgX, yc, -1, color) + tri(chartEndX, yc, 1, color);
       }
       hoverLabelsG.children[4].innerHTML = marks;
+      // Average interest + other costs per payment up to the hover month
+      const ay = chartAvgY && chartAvgY(monthIdx);
+      const avgTxt = ay == null ? '' : `Ī = ${formatter.format(avgIntr[monthIdx])}`;
+      // Keep clear of the interest/principal sums: try above the dot (the line falls away to the right), then below, then further out
+      const taken = [0, 1, 2, 3].map((k) => +hoverLabelsG.children[k].getAttribute('y'));
+      const fsA = fs * 0.8;
+      const clear = (y) => taken.every((t) => Math.abs(t - y) >= fs + 2) &&
+        [chartYMonthly, chartYTotal].every((ly) => ly < y - fsA - 1 || ly > y + 4); // don't straddle the payment lines
+      const avgY = ay == null ? 0 : [ay - 8, ay + 16, ay - 8 - fs - 4, ay + 16 + fs + 4, ay - 8 - 2 * (fs + 4), ay + 16 + 2 * (fs + 4)]
+        .find(clear) ?? ay + 16;
+      // The line falls to the right: above the dot sits clear on the right, below it on the left
+      const avgW = avgTxt.length * fsA * 0.56;
+      let avgLeft = avgY > ay;
+      if (avgLeft && svgX - 8 - avgW < 0) avgLeft = false;
+      else if (!avgLeft && svgX + 8 + avgW > chartW) avgLeft = true;
+      hoverLabelsG.children[5].innerHTML = ay == null ? '' :
+        `<circle cx="${svgX}" cy="${ay}" r="3.5" fill="#7f1d1d"/>` +
+        `<text x="${svgX + (avgLeft ? -8 : 8)}" y="${avgY}" font-size="${fsA}" fill="#7f1d1d" text-anchor="${avgLeft ? 'end' : 'start'}">${avgTxt}</text>`;
     }
 
     function handleMouseLeave() {
@@ -910,7 +945,9 @@
     function syncUrl() {
       const p = new URLSearchParams(location.search);
       for (const [key, el] of urlInputs) p.set(key, el.value);
-      history.replaceState(null, '', `${location.pathname}?${p}${location.hash}`);
+      // URLSearchParams writes a bare flag as "avg="; keep it bare
+      const q = p.toString().replace(/(^|&)avg=(?=&|$)/, '$1avg');
+      history.replaceState(null, '', `${location.pathname}?${q}${location.hash}`);
     }
     loanEl.oninput = aprEl.oninput = termEl.oninput = otherEl.oninput = extraMoEl.oninput = () => { syncUrl(); update(); };
     paymentNumEl.oninput = update;
