@@ -6,7 +6,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><clipPath id='c'><rect width='32' height='32' rx='6'/></clipPath><g clip-path='url(%23c)'><rect width='32' height='32' fill='%23f87171'/><path d='M0 26Q20 23 32 4V32H0Z' fill='%2310b981'/></g></svg>">
-  <title>Mortgage Calculator v2026.12.03</title>
+  <title>Mortgage Calculator v2026.12.07</title>
   <style>
     * {
       box-sizing: border-box;
@@ -94,6 +94,27 @@
     }
     .events td {
       text-align: center;
+    }
+    .events td.val {
+      text-align: right;
+      min-width: 0;
+    }
+    /* Recast: checkboxes stay lined up whether or not a payment drop follows */
+    .events td:nth-child(3) {
+      text-align: left;
+    }
+    .events .ev-drop {
+      font-size: 0.85rem;
+      color: #374151;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+    .events .ev-drop:not(:empty) {
+      margin-left: 0.4rem;
+    }
+    .events tfoot td {
+      border-top: 1px solid #f0f0f0;
+      border-bottom: none;
     }
     .events input.ev-after {
       width: 4.5rem;
@@ -193,6 +214,32 @@
       overflow: visible;
       cursor: pointer;
     }
+    /* Investment vs home value (experimental) */
+    .growth {
+      margin-top: 2rem;
+    }
+    .growth h3 {
+      color: #374151;
+      margin-bottom: 0.5rem;
+    }
+    .growth h3 small {
+      font-weight: normal;
+      color: #6b7280;
+    }
+    .growth .key {
+      display: inline-block;
+      width: 14px;
+      height: 3px;
+      margin-right: 0.4rem;
+      vertical-align: middle;
+    }
+    #growthChart {
+      display: block;
+      touch-action: pan-y;
+      width: 100%;
+      overflow: visible;
+      cursor: pointer;
+    }
     #error {
       color: #dc2626;
       text-align: center;
@@ -231,6 +278,10 @@
       .tbl-scroll .tbl {
         overflow: visible;
       }
+      /* The table can be wider than the screen: keep "+ Add" next to its title */
+      .events thead button {
+        float: none;
+      }
       .out th:first-child {
         position: sticky;
         left: 0;
@@ -252,7 +303,7 @@
   </style>
 </head>
 <body>
-  <h1>Mortgage Calculator <span class="ver">v2026.12.03</span></h1>
+  <h1>Mortgage Calculator <span class="ver">v2026.12.07</span></h1>
 
   <div class="panels">
   <table class="tbl">
@@ -306,13 +357,52 @@
     <svg id="chart" viewBox="0 0 800 500" preserveAspectRatio="xMinYMid meet"></svg>
   </div>
 
+  <div class="tbl-scroll">
   <table class="tbl events">
     <thead>
-      <tr><th colspan="4">Extra Principal Payments <button type="button" id="addEvent">+ Add</button></th></tr>
-      <tr class="sub"><th>After #</th><th>Amount ($)</th><th title="Re-amortize: lower the monthly payment, keep the payoff date">Recast</th><th></th></tr>
+      <tr><th colspan="6">Extra Principal Payments <button type="button" id="addEvent">+ Add</button></th></tr>
+      <tr class="sub"><th>After #</th><th>Amount ($)</th><th title="Re-amortize: lower the monthly payment, keep the payoff date">Recast</th><th title="This payment's share of the interest saved by the end of the term. Later extra payments and recasts change it from their date on">Interest Saved</th><th title="Yearly compounded rate that turns the extra payment into itself plus all the interest it saves, over the time from the payment to the actual payoff. Not comparable with an investment APR when the loan ends early: part of the savings only comes later, as payments you no longer make">Payoff Return</th><th></th></tr>
     </thead>
     <tbody id="eventRows"></tbody>
+    <tfoot>
+      <tr id="savedMonthly" hidden><td>Monthly</td><td class="val"></td><td></td><td class="val"></td><td class="val"></td><td></td></tr>
+      <tr id="savedAll" hidden><td>Total</td><td class="val"></td><td></td><td class="val"></td><td class="val"></td><td></td></tr>
+    </tfoot>
   </table>
+  </div>
+
+  <section class="growth">
+    <h3>Investment vs Home Value <small>(experimental)</small></h3>
+    <div class="panels">
+      <table class="tbl">
+        <tr><th colspan="2">Inputs</th></tr>
+        <tr>
+          <td><label for="invest" title="One-time investment at year 0, returns reinvested">Money Invested ($)</label></td>
+          <td><input type="number" inputmode="decimal" id="invest" min="0" step="1000" value="100000"></td>
+        </tr>
+        <tr>
+          <td><label for="investRate" title="Compounded once a year">Investment APR (%)</label></td>
+          <td><input type="number" id="investRate" min="-99" step="0.1" value="7"></td>
+        </tr>
+        <tr>
+          <td><label for="home" title="Home price at year 0">Home Price ($)</label></td>
+          <td><input type="number" inputmode="decimal" id="home" min="0" step="1000" value="500000"></td>
+        </tr>
+        <tr>
+          <td><label for="homeRate" title="Compounded once a year">Home Growth (%/yr)</label></td>
+          <td><input type="number" id="homeRate" min="-99" step="0.1" value="4"></td>
+        </tr>
+      </table>
+      <div class="tbl-scroll">
+      <table class="tbl out">
+        <tr><th></th><th id="growthHdr">Year</th><th>Gain</th></tr>
+        <tr><th><span class="key" style="background: #2563eb"></span>Investment</th><td class="val" id="investVal"></td><td class="val" id="investGain"></td></tr>
+        <tr><th><span class="key" style="background: #d97706"></span>Home</th><td class="val" id="homeVal"></td><td class="val" id="homeGain"></td></tr>
+      </table>
+      </div>
+    </div>
+    <svg id="growthChart" role="img" aria-label="Investment and home value by year"></svg>
+  </section>
 
   <script type="module">
     const loanEl = document.getElementById('loan');
@@ -391,7 +481,8 @@
         tr.innerHTML =
           `<td><input type="number" inputmode="numeric" class="ev-after" min="0" step="1" value="${ev.after}"></td>` +
           `<td><input type="number" inputmode="decimal" class="ev-amount" min="0" step="1000" value="${ev.amount}"></td>` +
-          `<td><input type="checkbox" class="ev-recast"${ev.recast ? ' checked' : ''}></td>` +
+          `<td><input type="checkbox" class="ev-recast"${ev.recast ? ' checked' : ''}><span class="ev-drop" title="Change in the monthly payment"></span></td>` +
+          `<td class="val ev-saved"></td><td class="val ev-rate"></td>` +
           `<td><button type="button" class="ev-del" title="Remove">✕</button></td>`;
         tr.querySelector('.ev-after').oninput = (e) => { ev.after = Math.max(0, parseInt(e.target.value) || 0); update(); };
         tr.querySelector('.ev-amount').oninput = (e) => { ev.amount = Math.max(0, parseFloat(e.target.value) || 0); update(); };
@@ -399,6 +490,113 @@
         tr.querySelector('.ev-del').onclick = () => { events.splice(k, 1); renderEventRows(); update(); };
         eventRowsEl.appendChild(tr);
       });
+    }
+
+    // Yearly compounded return at which `flows` ([{ month, amount }]), invested until month `end`,
+    // would gain `saved` in total. Infinity when the money goes in at `end` itself; null when there is nothing to compare.
+    function equivalentReturn(flows, saved, end) {
+      flows = flows.filter((f) => f.amount > 0);
+      const put = flows.reduce((sum, f) => sum + f.amount, 0);
+      if (put < 0.005) return null;
+      if (!flows.some((f) => f.month < end)) return saved > 0.005 ? Infinity : null;
+      const gain = (r) => flows.reduce((sum, f) => sum + f.amount * Math.pow(1 + r, (end - f.month) / 12), 0) - put;
+      let lo = -0.99, hi = 1;
+      while (gain(hi) < saved && hi < 1e15) hi *= 2; // a short payoff can mean thousands of percent
+      for (let k = 0; k < 100; k++) {
+        const mid = (lo + hi) / 2;
+        if (gain(mid) < saved) lo = mid; else hi = mid;
+      }
+      return (lo + hi) / 2;
+    }
+
+    // Split the interest saved between the extras, month by month. Each extra keeps a pool: its part of how far
+    // the balance is below the plain loan's. A pool earns the interest it saves. A recast turns the pools so far
+    // into lower payments: each is paid back evenly until the end of the term. Extras paid later are not part of
+    // that recast; they grow until payoff, then shrink together as the plain loan catches up.
+    // paid[k]: Map of month -> amount actually paid by extra k. Returns the interest saved by each.
+    function splitSavings(paid, rate, recastMonths, base, result) {
+      const end = base.schedule.length;
+      const sum = (arr) => arr.reduce((t, v) => t + v, 0);
+      const pools = paid.map((p) => ({ free: p.get(0) || 0, recast: 0, drop: 0, saved: 0 })); // drop: $/mo off the payment
+      const applyRecast = (month) => {
+        if (!recastMonths.has(month)) return;
+        for (const p of pools) {
+          p.recast += p.free;
+          p.free = 0;
+          p.drop = amortize(p.recast, rate, end - month);
+        }
+      };
+      applyRecast(0);
+      result.schedule.forEach((m, i) => {
+        const added = paid.map((p) => p.get(m.month) || 0);
+        for (const p of pools) {
+          p.saved += (p.free + p.recast) * rate;
+          p.recast = Math.max(0, p.recast * (1 + rate) - p.drop);
+        }
+        // What the recast parts don't explain of the gap (before this month's extras) belongs to the free parts
+        const gap = base.schedule[i].balance - m.balance - sum(added);
+        const freeNow = Math.max(0, gap - sum(pools.map((p) => p.recast)));
+        const free = sum(pools.map((p) => p.free));
+        pools.forEach((p, k) => (p.free = (free > 1e-9 ? freeNow * p.free / free : 0) + added[k]));
+        applyRecast(m.month);
+      });
+      return pools.map((p) => p.saved);
+    }
+
+    function renderSavings(inputs, base, result) {
+      const end = result.startBalance <= 1e-6 ? 0 : result.payoffMonth; // the payoff return runs to the actual payoff, not the original term
+      const money = (v) => formatter.format(Math.abs(v) < 0.005 ? 0 : v);
+      const pct = (r) => {
+        if (r === null) return '–';
+        if (r === Infinity) return '∞';
+        if (r >= 1e4) return '>999,999%';
+        return r >= 10 ? `${Math.round(r * 100).toLocaleString('en-US')}%` : `${(Math.abs(r) < 5e-5 ? 0 : r * 100).toFixed(2)}%`;
+      };
+      const recurring = (res) => res.schedule.map((m) => ({ month: m.month, amount: m.extraMo }));
+      const oneOff = (res, after) => (after === 0 ? res.startExtra : res.schedule[after - 1]?.extra || 0);
+      const fillFoot = (id, show, flows, saved) => {
+        const tr = document.getElementById(id);
+        tr.hidden = !show;
+        if (!show) return;
+        const [amountTd, savedTd, rateTd] = tr.querySelectorAll('.val');
+        amountTd.textContent = money(flows.reduce((sum, f) => sum + f.amount, 0));
+        savedTd.textContent = money(saved);
+        rateTd.textContent = pct(equivalentReturn(flows, saved, end));
+      };
+
+      // What each one-off actually paid: less than entered when the balance ran out
+      const left = new Map();
+      const oneOffs = events.map((ev) => {
+        const avail = left.get(ev.after) ?? oneOff(result, ev.after);
+        const amount = Math.min(ev.amount, avail);
+        left.set(ev.after, avail - amount);
+        return { month: ev.after, amount };
+      });
+      const monthly = recurring(result);
+      const toMap = (flows) => new Map(flows.map((f) => [f.month, f.amount]));
+      const [savedMonthly, ...savedOneOff] = splitSavings([toMap(monthly), ...oneOffs.map((f) => toMap([f]))],
+        inputs.apr / 100 / 12, new Set(events.filter((ev) => ev.recast).map((ev) => ev.after)), base, result);
+      fillFoot('savedMonthly', inputs.extraMo > 0, monthly, savedMonthly);
+      events.forEach((ev, k) => {
+        const tr = eventRowsEl.children[k];
+        tr.querySelector('.ev-saved').textContent = money(savedOneOff[k]);
+        tr.querySelector('.ev-rate').textContent = pct(equivalentReturn([oneOffs[k]], savedOneOff[k], end));
+      });
+      // Payment drops: add the one-offs one at a time, in payment order
+      let prev = calculateMortgage({ ...inputs, events: [] });
+      const done = [];
+      for (const ev of [...events].sort((a, b) => a.after - b.after)) {
+        done.push(ev);
+        const next = calculateMortgage({ ...inputs, events: done });
+        const tr = eventRowsEl.children[events.indexOf(ev)];
+        // Recast: how much lower the regular payment is from the next month on (nothing to lower once paid off)
+        const before = prev.schedule[ev.after];
+        const drop = before && before.payment > 0.005 ? before.level - next.schedule[ev.after].level : 0;
+        tr.querySelector('.ev-drop').textContent = drop > 0.005 ? `−${formatter.format(drop)}/mo` : ev.recast ? '$0/mo' : '';
+        prev = next;
+      }
+      const all = [...monthly, ...oneOffs];
+      fillFoot('savedAll', events.length + (inputs.extraMo > 0 ? 1 : 0) > 1, all, base.totalInterest - result.totalInterest);
     }
 
     // Level payment that pays off `principal` in `n` months at monthly rate `r`
@@ -442,11 +640,13 @@
       let payoffMonth = numPayments;
       for (let month = 1; month <= numPayments; month++) {
         const interest = balance * monthlyRate;
+        const payment0 = payment; // regular payment due this month, before any recast below
         const principal = Math.max(0, Math.min(balance, payment + (month >= extraFrom ? extraMo : 0) - interest));
+        const paidExtraMo = extraMo > 0 && month >= extraFrom ? Math.max(0, Math.min(extraMo, principal + interest - payment)) : 0;
         balance = Math.max(0, balance - principal);
         const extra = applyEvents(month);
         if (balance <= 1e-6 && payoffMonth === numPayments && month < numPayments) payoffMonth = month;
-        schedule.push({ month, payment: principal + interest, principal, interest, extra, balance });
+        schedule.push({ month, payment: principal + interest, principal, interest, extra, extraMo: paidExtraMo, level: payment0, balance });
       }
       const totalInterest = schedule.reduce((sum, m) => sum + m.interest, 0);
       const totalPayments = loanAmount + totalInterest;
@@ -844,6 +1044,8 @@
         showPayment(null);
         paymentNumEl.value = 0;
         panelsEl.classList.remove('has-recast', 'has-other');
+        document.querySelectorAll('.ev-saved, .ev-rate, .ev-drop, .events tfoot .val').forEach((td) => (td.textContent = ''));
+        renderGrowth();
         return;
       }
       const numPayments = result.schedule.length;
@@ -896,6 +1098,7 @@
         if (early > 0) parts.push(`Paid off ${early} months early`);
         recastNoteEl.textContent = parts.join(' · ');
       }
+      renderSavings(inputs, base, result);
       renderResults(base);
       renderChart(result);
       currentResult = result;
@@ -906,7 +1109,132 @@
       chartEl.onpointerdown = (e) => { if (e.pointerType !== 'mouse') handleMouseMove(e); };
       chartEl.onpointerleave = (e) => { if (e.pointerType === 'mouse') handleMouseLeave(); };
       chartEl.onpointercancel = handleMouseLeave; // the browser took over to scroll
+      renderGrowth(); // shares the main chart's size and term
     }
+
+    // --- Investment vs home value (experimental) ---
+    // Two independent lump sums, each compounded once a year, over the mortgage term.
+    const growthEl = document.getElementById('growthChart');
+    const growthHdrEl = document.getElementById('growthHdr');
+    const growthInputs = ['invest', 'investRate', 'home', 'homeRate'].map((id) => document.getElementById(id));
+    const growthSeries = [
+      { name: 'Investment', color: '#2563eb', key: 'invest' },
+      { name: 'Home', color: '#d97706', key: 'home' },
+    ].map((sr) => ({
+      ...sr,
+      amountEl: document.getElementById(sr.key),
+      rateEl: document.getElementById(`${sr.key}Rate`),
+      valEl: document.getElementById(`${sr.key}Val`),
+      gainEl: document.getElementById(`${sr.key}Gain`),
+    }));
+    const dollars = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
+    const compact = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 2 });
+    let growth = null; // { months, xOf, yOf, values } of the drawn chart
+
+    function renderGrowth() {
+      const months = Math.max(12, Math.floor((parseFloat(termEl.value) || 1) * 12));
+      const values = growthSeries.map((sr) => {
+        const start = Math.max(0, parseFloat(sr.amountEl.value) || 0);
+        const rate = Math.max(-1, (parseFloat(sr.rateEl.value) || 0) / 100);
+        return (m) => start * Math.pow(1 + rate, m / 12);
+      });
+      // Each curve only rises or only falls, so its maximum is at one of the ends
+      const top = Math.max(...values.flatMap((v) => [v(0), v(months)])) * 1.05;
+      growth = null;
+      growthEl.innerHTML = '';
+      if (!(top > 0 && Number.isFinite(top))) {
+        growthHdrEl.textContent = 'Year';
+        growthSeries.forEach((sr) => (sr.valEl.textContent = sr.gainEl.textContent = ''));
+        return;
+      }
+      const margin = 40, width = chartW, height = Math.min(400, chartH);
+      const right = width - margin, bottom = height - margin;
+      const xOf = (m) => margin + m / months * (right - margin);
+      const yOf = (v) => bottom - v / top * (bottom - margin);
+      growthEl.style.height = `${height}px`;
+      growthEl.setAttribute('viewBox', `0 0 ${width} ${height}`);
+      growthEl.setAttribute('preserveAspectRatio', 'xMinYMid meet');
+      const line = (x1, y1, x2, y2, color) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${color}"/>`;
+      let svg = '';
+      // Y ticks: smallest 1/2/2.5/5 x 10^n step giving at most 8 ticks
+      const mag = Math.pow(10, Math.floor(Math.log10(top / 8)));
+      const yStep = [1, 2, 2.5, 5, 10].map((k) => k * mag).find((st) => top / st <= 8) || 10 * mag;
+      for (let k = 0; k * yStep <= top; k++) {
+        const y = yOf(k * yStep);
+        svg += line(margin, y, right, y, '#e5e7eb') +
+          `<text x="${margin - 4}" y="${y + 4}" font-size="11" fill="#6b7280" text-anchor="end">${compact.format(k * yStep)}</text>`;
+      }
+      const years = Math.floor(months / 12);
+      const yrPx = (right - margin) / years;
+      const yrStep = yrPx < 16 ? 5 : yrPx < 26 ? 2 : 1;
+      for (let yr = 0; yr <= years; yr++) {
+        const x = xOf(yr * 12);
+        svg += line(x, margin, x, bottom, '#e5e7eb');
+        if (yr % yrStep === 0) svg += `<text x="${x}" y="${height - 20}" font-size="12" fill="#6b7280" text-anchor="middle">${yr}</text>`;
+      }
+      // Axes with arrows, as on the amortization chart
+      svg += line(margin, margin - 6, margin, bottom, '#374151') + line(margin, bottom, right + 16, bottom, '#374151') +
+        `<polygon points="${margin},${margin - 12} ${margin - 4},${margin - 3} ${margin + 4},${margin - 3}" fill="#374151"/>` +
+        `<polygon points="${right + 22},${bottom} ${right + 13},${bottom - 4} ${right + 13},${bottom + 4}" fill="#374151"/>` +
+        `<text x="${width / 2}" y="${height + 6}" font-size="14" font-weight="bold" fill="#374151" text-anchor="middle">Years</text>` +
+        `<text x="${margin}" y="${margin - 18}" font-size="14" font-weight="bold" fill="#374151" text-anchor="middle">$</text>`;
+      growthSeries.forEach((sr, k) => {
+        const pts = Array.from({ length: 201 }, (_, i) => i / 200 * months)
+          .map((m) => `${xOf(m).toFixed(1)} ${yOf(values[k](m)).toFixed(1)}`);
+        svg += `<path d="M ${pts.join(' L ')}" fill="none" stroke="${sr.color}" stroke-width="2" stroke-linejoin="round"/>`;
+      });
+      growthEl.innerHTML = svg + '<g id="growthMark" pointer-events="none"></g>';
+      growth = { months, xOf, yOf, values, margin, right, bottom };
+      markGrowth(months, false);
+    }
+
+    // Show one month in the table and on the curves (the end of the term when not hovering)
+    function markGrowth(m, hovering) {
+      const { months, xOf, yOf, values, margin, right, bottom } = growth;
+      growthHdrEl.textContent = `Year ${+(m / 12).toFixed(1)}`;
+      const x = xOf(m);
+      const marks = growthSeries.map((sr, k) => {
+        const v = values[k](m);
+        sr.valEl.textContent = dollars.format(v);
+        sr.gainEl.textContent = dollars.format(v - values[k](0));
+        return { color: sr.color, txt: `${sr.name} ${dollars.format(v)}`, y: yOf(v) };
+      });
+      // Place each label at the nearest height where no curve runs through it, keeping them in the curves' order
+      const textW = (t) => t.length * 14 * 0.56;
+      const left = marks.every((mk) => x - 8 - textW(mk.txt) > margin);
+      const [hi, lo] = [...marks].sort((a, b) => a.y - b.y);
+      for (const mk of [hi, lo]) {
+        const w = textW(mk.txt);
+        const x0 = left ? x - 8 - w : x + 8;
+        const curveYs = values.flatMap((v) => Array.from({ length: 13 }, (_, i) =>
+          yOf(v(Math.max(0, Math.min(months, (x0 + i / 12 * w - margin) / (right - margin) * months))))));
+        const clear = (ly) => ly > margin - 20 && ly <= bottom - 4 &&
+          (mk === hi || ly >= hi.ly + 18) &&
+          curveYs.every((cy) => cy < ly - 14 || cy > ly + 5);
+        const offsets = [-10, 20];
+        for (let d = 10; d <= 120; d += 10) offsets.push(-10 - d, 20 + d);
+        mk.ly = offsets.map((d) => mk.y + d).find(clear) ?? Math.min(mk.y - 10, bottom - 6);
+      }
+      hi.ly = Math.min(hi.ly, lo.ly - 18);
+      document.getElementById('growthMark').innerHTML =
+        (hovering ? `<line x1="${x}" y1="${margin}" x2="${x}" y2="${bottom}" stroke="#6b7280" stroke-dasharray="2,2"/>` : '') +
+        marks.map((mk) =>
+          `<circle cx="${x}" cy="${mk.y}" r="4" fill="${mk.color}" stroke="#fafafa" stroke-width="2"/>` +
+          `<text x="${left ? x - 8 : x + 8}" y="${mk.ly}" font-size="14" fill="#374151" text-anchor="${left ? 'end' : 'start'}" ` +
+          `stroke="#fafafa" stroke-width="4" stroke-linejoin="round" paint-order="stroke">${mk.txt}</text>`).join('');
+    }
+
+    const hoverGrowth = (e) => {
+      if (!growth) return;
+      const x = new DOMPoint(e.clientX, e.clientY).matrixTransform(growthEl.getScreenCTM().inverse()).x;
+      const frac = (x - growth.margin) / (growth.right - growth.margin);
+      if (frac < -0.02 || frac > 1.05) return leaveGrowth();
+      markGrowth(Math.round(Math.max(0, Math.min(1, frac)) * growth.months), true);
+    };
+    const leaveGrowth = () => { if (growth) markGrowth(growth.months, false); };
+    growthEl.onpointermove = growthEl.onpointerdown = hoverGrowth;
+    growthEl.onpointerleave = (e) => { if (e.pointerType === 'mouse') leaveGrowth(); };
+    growthEl.onpointercancel = leaveGrowth;
 
     // "Hover/Tap to interact" overlay: fades away on the first touch of the chart
     const hideHint = () => document.getElementById('hint').classList.add('gone');
@@ -915,6 +1243,7 @@
 
     document.addEventListener('pointerdown', (e) => {
       if (e.pointerType !== 'mouse' && !chartEl.contains(e.target)) handleMouseLeave();
+      if (e.pointerType !== 'mouse' && !growthEl.contains(e.target)) leaveGrowth();
     });
     window.addEventListener('resize', () => { if (currentResult) update(); });
 
@@ -937,20 +1266,27 @@
 
     // Major inputs <-> URL, e.g. ?loan=806500&apr=6.624&term=30&other_costs=450
     const urlInputs = [['loan', loanEl], ['apr', aprEl], ['term', termEl], ['other_costs', otherEl], ['extra_monthly', extraMoEl]];
+    // Experimental inputs: only added to the URL once changed from their defaults
+    const urlOptional = ['invest', 'invest_apr', 'home', 'home_growth'].map((key, k) => [key, growthInputs[k]]);
     const params = new URLSearchParams(location.search);
-    for (const [key, el] of urlInputs) {
+    for (const [key, el] of [...urlInputs, ...urlOptional]) {
       const v = params.get(key);
       if (v !== null && v.trim() !== '' && Number.isFinite(Number(v))) el.value = v;
     }
     function syncUrl() {
       const p = new URLSearchParams(location.search);
       for (const [key, el] of urlInputs) p.set(key, el.value);
+      for (const [key, el] of urlOptional) {
+        if (el.value === el.defaultValue) p.delete(key);
+        else p.set(key, el.value);
+      }
       // URLSearchParams writes a bare flag as "avg="; keep it bare
       const q = p.toString().replace(/(^|&)avg=(?=&|$)/, '$1avg');
       history.replaceState(null, '', `${location.pathname}?${q}${location.hash}`);
     }
     loanEl.oninput = aprEl.oninput = termEl.oninput = otherEl.oninput = extraMoEl.oninput = () => { syncUrl(); update(); };
     paymentNumEl.oninput = update;
+    growthInputs.forEach((el) => (el.oninput = () => { syncUrl(); renderGrowth(); }));
     addEventEl.onclick = () => {
       events.push({ after: Math.max(0, parseInt(paymentNumEl.value) || 0), amount: 10000, recast: false });
       renderEventRows();

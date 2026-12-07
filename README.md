@@ -20,7 +20,8 @@ Personal data stays in your browser and not sent anywhere.
   - **Other and Total rows:** shown when other costs are set.
 - **Extra principal payments:**
   - **Recurring:** a monthly extra, starting at the current payment #.
-  - **One-off:** lump sums after any payment #, each with an optional **recast**. A recast re-amortizes the balance over the remaining original term, which lowers the payment and keeps the payoff date.
+  - **One-off:** lump sums after any payment #, each with an optional **recast**. A recast re-amortizes the balance over the remaining original term, which lowers the payment and keeps the payoff date; the row shows by how much the payment drops.
+  - **Interest saved and payoff return**, for each extra payment and for all together: the yearly compounded rate that turns the payment into itself plus all the interest it saves, over the time from the payment to the actual payoff. It can exceed 100% when the loan ends soon after, and is not comparable with an investment APR then. Savings are split month by month, so a later payment or recast updates the earlier ones from its date on.
   - **Summary note:** new payment, interest saved, and months paid off early.
 - **Amortization chart:**
   - Stacked principal and interest areas, with a grey band for other costs.
@@ -28,6 +29,7 @@ Personal data stays in your browser and not sent anywhere.
   - Total interest and principal shown inside their areas.
   - A line marking the current payment.
   - **Hover:** shows interest and principal summed from the current payment to the hover point, and from there to payoff. Small markers show each range.
+- **Investment vs home value** (experimental, bottom of the page): a one-time investment at a given APR against a home price at a given growth rate, over the mortgage term. Both compound once a year.
 - **Shareable links:** the main inputs are kept in the URL.
 - **Average I curve, Ī** (add `&avg` to the URL, e.g. https://okdzhimiev.github.io/mortgage/?loan=700000&apr=7&avg): a dashed line of (interest + other costs) paid to date divided by the number of payments; hover shows its value.
 
