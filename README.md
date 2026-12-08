@@ -2,9 +2,12 @@
 
 An interest loss assessment SPA - html/css/js + interactive svg chart.
 
-Safe. No 3rd party deps, no building, no web server is required. Simply open index.html as a file in the browser and it will work.
+Safe. No 3rd party deps, no building, no web server. 
 
-Personal data stays in your browser and not sent anywhere.
+Personal data is not sent anywhere - stays in your browser.
+
+Simply open index.html as a file in the browser and it will work.
+
 
 **Live:** https://okdzhimiev.github.io/mortgage/?loan=700000&apr=7
 
