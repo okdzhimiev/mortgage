@@ -395,7 +395,7 @@
       </table>
       <div class="tbl-scroll">
       <table class="tbl out">
-        <tr><th></th><th id="growthHdr">Year</th><th>Gain</th></tr>
+        <tr><th></th><th id="growthHdr">Month</th><th>Gain</th></tr>
         <tr><th><span class="key" style="background: #2563eb"></span>Investment</th><td class="val" id="investVal"></td><td class="val" id="investGain"></td></tr>
         <tr><th><span class="key" style="background: #d97706"></span>Home</th><td class="val" id="homeVal"></td><td class="val" id="homeGain"></td></tr>
       </table>
@@ -1143,7 +1143,7 @@
       growth = null;
       growthEl.innerHTML = '';
       if (!(top > 0 && Number.isFinite(top))) {
-        growthHdrEl.textContent = 'Year';
+        growthHdrEl.textContent = 'Month';
         growthSeries.forEach((sr) => (sr.valEl.textContent = sr.gainEl.textContent = ''));
         return;
       }
@@ -1191,7 +1191,7 @@
     // Show one month in the table and on the curves (the end of the term when not hovering)
     function markGrowth(m, hovering) {
       const { months, xOf, yOf, values, margin, right, bottom } = growth;
-      growthHdrEl.textContent = `Year ${+(m / 12).toFixed(1)}`;
+      growthHdrEl.textContent = `Month ${m}`;
       const x = xOf(m);
       const marks = growthSeries.map((sr, k) => {
         const v = values[k](m);
