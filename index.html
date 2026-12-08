@@ -361,7 +361,7 @@
   <table class="tbl events">
     <thead>
       <tr><th colspan="6">Extra Principal Payments <button type="button" id="addEvent">+ Add</button></th></tr>
-      <tr class="sub"><th>After #</th><th>Amount ($)</th><th title="Re-amortize: lower the monthly payment, keep the payoff date">Recast</th><th title="This payment's share of the interest saved by the end of the term. Later extra payments and recasts change it from their date on">Interest Saved</th><th title="Yearly compounded rate that turns the extra payment into itself plus all the interest it saves, over the time from the payment to the actual payoff. If that is under a year: interest saved divided by the payment, not annualized. Not comparable with an investment APR when the loan ends early: part of the savings only comes later, as payments you no longer make">Payoff Return</th><th></th></tr>
+      <tr class="sub"><th>After #</th><th>Amount ($)</th><th title="Re-amortize: lower the monthly payment, keep the payoff date">Recast</th><th title="Interest this payment saves by the end of the term, on top of the payments before it. Later extra payments don't change it; a later recast does">Interest Saved</th><th title="Yearly compounded rate that turns the extra payment into itself plus all the interest it saves, over the time from the payment to the actual payoff, so it changes whenever the payoff date does. If that is under a year: interest saved divided by the payment, not annualized. Not comparable with an investment APR when the loan ends early: part of the savings only comes later, as payments you no longer make">Payoff Return</th><th></th></tr>
     </thead>
     <tbody id="eventRows"></tbody>
     <tfoot>
@@ -493,13 +493,13 @@
     }
 
     // Yearly compounded return at which `flows` ([{ month, amount }]), invested until month `end`,
-    // would gain `saved` in total. Under a year from the first payment to `end` it is the plain total return, not annualized
+    // would gain `saved` in total. If the average dollar is in for under a year it is the plain total return, not annualized
     // (a yearly rate would blow up as the time goes to 0). null when there is nothing to compare.
     function equivalentReturn(flows, saved, end) {
       flows = flows.filter((f) => f.amount > 0);
       const put = flows.reduce((sum, f) => sum + f.amount, 0);
       if (put < 0.005) return null;
-      if (end - Math.min(...flows.map((f) => f.month)) < 12) return saved / put;
+      if (flows.reduce((sum, f) => sum + f.amount * (end - f.month), 0) < 12 * put) return saved / put;
       const gain = (r) => flows.reduce((sum, f) => sum + f.amount * Math.pow(1 + r, (end - f.month) / 12), 0) - put;
       let lo = -0.99, hi = 1;
       while (gain(hi) < saved && hi < 1e15) hi *= 2; // a short payoff can mean thousands of percent
@@ -545,7 +545,7 @@
     }
 
     function renderSavings(inputs, base, result) {
-      const end = result.startBalance <= 1e-6 ? 0 : result.payoffMonth; // the payoff return runs to the actual payoff, not the original term
+      const end = result.startBalance <= 1e-6 ? 0 : result.payoffMonth; // every payoff return runs to the actual payoff
       const money = (v) => formatter.format(Math.abs(v) < 0.005 ? 0 : v);
       const pct = (r) => {
         if (r === null) return '–';
@@ -572,27 +572,39 @@
         left.set(ev.after, avail - amount);
         return { month: ev.after, amount };
       });
-      const monthly = recurring(result);
+      const fillRow = (ev, saved) => {
+        const k = events.indexOf(ev), tr = eventRowsEl.children[k];
+        tr.querySelector('.ev-saved').textContent = money(saved);
+        tr.querySelector('.ev-rate').textContent = pct(equivalentReturn([oneOffs[k]], saved, end));
+      };
+
+      // A later extra never changes the interest saved by an earlier one: each gets what it saves on top of those
+      // before it. Only a recast changes earlier extras: it turns all that was paid so far into lower payments until
+      // the end of the term. So everything up to the last recast is split by splitSavings, together with the monthly
+      // extra, and the extras after it are added one at a time.
+      const order = [...events].sort((a, b) => a.after - b.after);
+      const lastRecast = Math.max(-1, ...events.filter((ev) => ev.recast && ev.after < end).map((ev) => ev.after));
+      const early = order.filter((ev) => ev.after <= lastRecast);
+      const start = calculateMortgage({ ...inputs, events: early });
       const toMap = (flows) => new Map(flows.map((f) => [f.month, f.amount]));
-      const [savedMonthly, ...savedOneOff] = splitSavings([toMap(monthly), ...oneOffs.map((f) => toMap([f]))],
-        inputs.apr / 100 / 12, new Set(events.filter((ev) => ev.recast).map((ev) => ev.after)), base, result);
+      const [savedMonthly, ...savedEarly] = splitSavings(
+        [toMap(recurring(start)), ...early.map((ev) => toMap([oneOffs[events.indexOf(ev)]]))],
+        inputs.apr / 100 / 12, new Set(early.filter((ev) => ev.recast).map((ev) => ev.after)), base, start);
+      early.forEach((ev, k) => fillRow(ev, savedEarly[k]));
+      const monthly = recurring(result);
       fillFoot('savedMonthly', inputs.extraMo > 0, monthly, savedMonthly);
-      events.forEach((ev, k) => {
-        const tr = eventRowsEl.children[k];
-        tr.querySelector('.ev-saved').textContent = money(savedOneOff[k]);
-        tr.querySelector('.ev-rate').textContent = pct(equivalentReturn([oneOffs[k]], savedOneOff[k], end));
-      });
-      // Payment drops: add the one-offs one at a time, in payment order
+
       let prev = calculateMortgage({ ...inputs, events: [] });
       const done = [];
-      for (const ev of [...events].sort((a, b) => a.after - b.after)) {
+      for (const ev of order) {
         done.push(ev);
         const next = calculateMortgage({ ...inputs, events: done });
-        const tr = eventRowsEl.children[events.indexOf(ev)];
+        if (ev.after > lastRecast) fillRow(ev, prev.totalInterest - next.totalInterest);
         // Recast: how much lower the regular payment is from the next month on (nothing to lower once paid off)
         const before = prev.schedule[ev.after];
         const drop = before && before.payment > 0.005 ? before.level - next.schedule[ev.after].level : 0;
-        tr.querySelector('.ev-drop').textContent = drop > 0.005 ? `−${formatter.format(drop)}/mo` : ev.recast ? '$0/mo' : '';
+        eventRowsEl.children[events.indexOf(ev)].querySelector('.ev-drop').textContent =
+          drop > 0.005 ? `−${formatter.format(drop)}/mo` : ev.recast ? '$0/mo' : '';
         prev = next;
       }
       const all = [...monthly, ...oneOffs];
