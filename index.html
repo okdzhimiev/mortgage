@@ -96,6 +96,7 @@
       text-align: center;
     }
     .events td.val {
+      white-space: nowrap;
       text-align: right;
       min-width: 0;
     }
@@ -361,7 +362,7 @@
   <table class="tbl events">
     <thead>
       <tr><th colspan="6">Extra Principal Payments <button type="button" id="addEvent">+ Add</button></th></tr>
-      <tr class="sub"><th>After #</th><th>Amount ($)</th><th title="Re-amortize: lower the monthly payment, keep the payoff date">Recast</th><th title="Interest this payment saves by the end of the term, on top of the payments before it. Later extra payments don't change it; a later recast does">Interest Saved</th><th title="Yearly compounded rate that turns the extra payment into itself plus all the interest it saves, over the time from the payment to the actual payoff, so it changes whenever the payoff date does. If that is under a year: interest saved divided by the payment, not annualized. Not comparable with an investment APR when the loan ends early: part of the savings only comes later, as payments you no longer make">Payoff Return</th><th></th></tr>
+      <tr class="sub"><th>After #</th><th>Amount ($)</th><th title="Re-amortize: lower the monthly payment, keep the payoff date">Recast</th><th title="Interest this payment saves by the end of the term, on top of the payments before it. Later extra payments don't change it; a later recast does">Interest Saved</th><th title="Yearly compounded rate that turns the extra payment into itself plus all the interest it saves, over the time from the payment to the actual payoff, so it changes whenever the payoff date does. Shown with that time in months (from the first payment, for Monthly and Total). If that is under a year: interest saved divided by the payment, not annualized. Not comparable with an investment APR when the loan ends early: part of the savings only comes later, as payments you no longer make">Payoff Return</th><th></th></tr>
     </thead>
     <tbody id="eventRows"></tbody>
     <tfoot>
@@ -371,7 +372,7 @@
   </table>
   </div>
 
-  <section class="growth">
+  <section class="growth" hidden><!-- hidden for now: remove the attribute to show it -->
     <h3>Investment vs Home Value <small>(experimental)</small></h3>
     <div class="panels">
       <table class="tbl">
@@ -559,6 +560,15 @@
         if (r >= 1e4) return '>999,999%';
         return r >= 10 ? `${Math.round(r * 100).toLocaleString('en-US')}%` : `${(Math.abs(r) < 5e-5 ? 0 : r * 100).toFixed(2)}%`;
       };
+      // Payoff return and the months it runs over: from the (first) payment to the payoff
+      const fillRate = (td, flows, saved) => {
+        const rate = equivalentReturn(flows, saved, end);
+        td.textContent = pct(rate);
+        if (rate === null) return;
+        const months = document.createElement('small');
+        months.textContent = ` / ${end - flows.find((f) => f.amount > 0).month} mo`;
+        td.append(months);
+      };
       const recurring = (res) => res.schedule.map((m) => ({ month: m.month, amount: m.extraMo }));
       const oneOff = (res, after) => (after === 0 ? res.startExtra : res.schedule[after - 1]?.extra || 0);
       const fillFoot = (id, show, flows, saved) => {
@@ -568,7 +578,7 @@
         const [amountTd, savedTd, rateTd] = tr.querySelectorAll('.val');
         amountTd.textContent = money(flows.reduce((sum, f) => sum + f.amount, 0));
         savedTd.textContent = money(saved);
-        rateTd.textContent = pct(equivalentReturn(flows, saved, end));
+        fillRate(rateTd, flows, saved);
       };
 
       // What each one-off actually paid: less than entered when the balance ran out
@@ -588,7 +598,7 @@
       const fillRow = (ev, saved) => {
         const k = events.indexOf(ev), tr = eventRowsEl.children[k];
         tr.querySelector('.ev-saved').textContent = money(saved);
-        tr.querySelector('.ev-rate').textContent = pct(equivalentReturn([oneOffs[k]], saved, end));
+        fillRate(tr.querySelector('.ev-rate'), [oneOffs[k]], saved);
         addCurve(ev, `Extra #${ev.after}`, `#${ev.after}`, [oneOffs[k]], saved);
       };
 
@@ -623,7 +633,7 @@
         prev = next;
       }
       extraCurves = [...events, 'monthly'].filter((key) => curves.has(key)).map((key) => curves.get(key)); // in table order
-      const all = [...monthly, ...oneOffs];
+      const all = [...monthly, ...oneOffs].sort((a, b) => a.month - b.month);
       fillFoot('savedAll', events.length + (inputs.extraMo > 0 ? 1 : 0) > 1, all, base.totalInterest - result.totalInterest);
     }
 
