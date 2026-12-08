@@ -29,7 +29,7 @@ Personal data stays in your browser and not sent anywhere.
   - Total interest and principal shown inside their areas.
   - A line marking the current payment.
   - **Hover:** shows interest and principal summed from the current payment to the hover point, and from there to payoff. Small markers show each range.
-- **Investment vs home value** (experimental, bottom of the page): a one-time investment at a given APR against a home price at a given growth rate, over the mortgage term. Both compound once a year.
+- **Investment vs home value** (experimental, bottom of the page): a one-time investment at a given APR against a home price at a given growth rate, over the mortgage term. Both compound once a year. The home price follows the loan amount, taken as 80% of the price, until you enter your own; clear the field to follow again.
 - **Shareable links:** the main inputs are kept in the URL.
 - **Average I curve, Ī** (add `&avg` to the URL, e.g. https://okdzhimiev.github.io/mortgage/?loan=700000&apr=7&avg): a dashed line of (interest + other costs) paid to date divided by the number of payments; hover shows its value.
 

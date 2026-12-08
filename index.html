@@ -385,7 +385,7 @@
           <td><input type="number" id="investRate" min="-99" step="0.1" value="7"></td>
         </tr>
         <tr>
-          <td><label for="home" title="Home price at year 0">Home Price ($)</label></td>
+          <td><label for="home" title="Home price at year 0. Follows the loan amount, taken as 80% of the price, until you enter your own; clear it to follow again">Home Price ($)</label></td>
           <td><input type="number" inputmode="decimal" id="home" min="0" step="1000" value="500000"></td>
         </tr>
         <tr>
@@ -1273,20 +1273,32 @@
       const v = params.get(key);
       if (v !== null && v.trim() !== '' && Number.isFinite(Number(v))) el.value = v;
     }
+    // Home price: the loan is taken as 80% of it, unless the user (or the URL) gave a price
+    const homeEl = document.getElementById('home');
+    let homeCustom = Number.isFinite(parseFloat(params.get('home')));
+    function syncHome() {
+      if (!homeCustom) homeEl.value = Math.round((parseFloat(loanEl.value) || 0) / 0.8);
+    }
+    syncHome();
     function syncUrl() {
       const p = new URLSearchParams(location.search);
       for (const [key, el] of urlInputs) p.set(key, el.value);
       for (const [key, el] of urlOptional) {
-        if (el.value === el.defaultValue) p.delete(key);
+        if (el === homeEl ? !homeCustom : el.value === el.defaultValue) p.delete(key);
         else p.set(key, el.value);
       }
       // URLSearchParams writes a bare flag as "avg="; keep it bare
       const q = p.toString().replace(/(^|&)avg=(?=&|$)/, '$1avg');
       history.replaceState(null, '', `${location.pathname}?${q}${location.hash}`);
     }
-    loanEl.oninput = aprEl.oninput = termEl.oninput = otherEl.oninput = extraMoEl.oninput = () => { syncUrl(); update(); };
+    loanEl.oninput = aprEl.oninput = termEl.oninput = otherEl.oninput = extraMoEl.oninput = () => { syncHome(); syncUrl(); update(); };
     paymentNumEl.oninput = update;
-    growthInputs.forEach((el) => (el.oninput = () => { syncUrl(); renderGrowth(); }));
+    growthInputs.forEach((el) => (el.oninput = () => {
+      if (el === homeEl) homeCustom = el.value !== '';
+      syncUrl();
+      renderGrowth();
+    }));
+    homeEl.onchange = () => { syncHome(); renderGrowth(); }; // left empty: back to following the loan
     addEventEl.onclick = () => {
       // First entry starts at the current payment, each next one a month after the entry above it
       const after = events.length ? events[events.length - 1].after + 1 : Math.max(0, parseInt(paymentNumEl.value) || 0);
