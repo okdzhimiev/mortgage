@@ -1,7 +1,5 @@
-# Mortgage Calculator
-
-Mortgage losses assessment SPA.
-
+# Mortgage Loss Assessment
+- Single Page Application.
 - Safe. No 3rd party deps, no building, no web server. 
 - Private. Personal data is not sent anywhere - stays in your browser.
 - One can simply open index.html as a file in a browser.
