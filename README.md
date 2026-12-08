@@ -21,7 +21,7 @@ Personal data stays in your browser and not sent anywhere.
 - **Extra principal payments:**
   - **Recurring:** a monthly extra, starting at the current payment #.
   - **One-off:** lump sums after any payment #, each with an optional **recast**. A recast re-amortizes the balance over the remaining original term, which lowers the payment and keeps the payoff date; the row shows by how much the payment drops.
-  - **Interest saved and payoff return**, for each extra payment and for all together: the yearly compounded rate that turns the payment into itself plus all the interest it saves, over the time from the payment to the actual payoff. It can exceed 100% when the loan ends soon after, and is not comparable with an investment APR then. Savings are split month by month, so a later payment or recast updates the earlier ones from its date on.
+  - **Interest saved and payoff return**, for each extra payment and for all together: the yearly compounded rate that turns the payment into itself plus all the interest it saves, over the time from the payment to the actual payoff. When the loan ends within a year of the payment, it is the total return instead (interest saved divided by the amount paid), not annualized. It can exceed 100% when the loan ends soon after, and is not comparable with an investment APR then. Savings are split month by month, so a later payment or recast updates the earlier ones from its date on.
   - **Summary note:** new payment, interest saved, and months paid off early.
 - **Amortization chart:**
   - Stacked principal and interest areas, with a grey band for other costs.
