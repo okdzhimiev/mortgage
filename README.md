@@ -20,6 +20,7 @@
   - **One-off:** lump sums after any payment #, each with an optional **recast**. A recast re-amortizes the balance over the remaining original term, which lowers the payment and keeps the payoff date; the row shows by how much the payment drops.
   - **Interest saved and payoff return**, for each extra payment and for all together: the yearly compounded rate that turns the payment into itself plus all the interest it saves, over the time from the payment to the actual payoff, so it changes whenever the payoff date does. The number of months is shown next to it. When the loan ends within a year of the payment, it is the total return instead (interest saved divided by the amount paid), not annualized. It can exceed 100% when the loan ends soon after, and is not comparable with an investment APR then. Each payment counts what it saves on top of the ones before it (the monthly extra comes first), so a later payment never changes the interest saved by an earlier one. A later recast does: it turns the savings so far into lower payments.
   - **Summary note:** new payment, interest saved, and months paid off early.
+  - **Payoff returns chart:** a curve for each extra payment (and the monthly extra) that grows at its payoff return. It ends at the payoff with the amount paid plus the interest saved. Hover to see the values in any month.
 - **Amortization chart:**
   - Stacked principal and interest areas, with a grey band for other costs.
   - Labelled monthly-payment levels, including each new level after a recast.

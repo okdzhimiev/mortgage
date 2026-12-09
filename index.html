@@ -234,7 +234,7 @@
       margin-right: 0.4rem;
       vertical-align: middle;
     }
-    #growthChart {
+    .growth-chart {
       display: block;
       touch-action: pan-y;
       width: 100%;
@@ -372,6 +372,11 @@
   </table>
   </div>
 
+  <section class="growth" id="payoffSection" hidden><!-- shown when there are extra payments -->
+    <h3>Payoff Returns</h3>
+    <svg id="payoffChart" class="growth-chart" role="img" aria-label="Each extra payment growing at its payoff return, by year"></svg>
+  </section>
+
   <section class="growth" hidden><!-- hidden for now: remove the attribute to show it -->
     <h3>Investment vs Home Value <small>(experimental)</small></h3>
     <div class="panels">
@@ -402,7 +407,7 @@
       </table>
       </div>
     </div>
-    <svg id="growthChart" role="img" aria-label="Investment, home value and each extra payment by year"></svg>
+    <svg id="growthChart" class="growth-chart" role="img" aria-label="Investment, home value and each extra payment by year"></svg>
   </section>
 
   <script type="module">
@@ -1171,7 +1176,6 @@
     const extraColors = ['#059669', '#7c3aed', '#db2777', '#0891b2', '#92400e', '#65a30d'];
     const dollars = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
     const compact = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 2 });
-    let growth = null; // { months, series, xOf, yOf, ... } of the drawn chart
 
     // Curve of one entry of the extras table: { value(m), put(m), first, last }. It grows at the payoff return, so it reaches
     // paid + interest saved at the payoff, where the drawn curve stops. A return that is not annualized is drawn as a straight line.
@@ -1203,120 +1207,147 @@
         return { ...sr, value: (m) => start * Math.pow(1 + rate, m / 12), put: () => start, first: start > 0 ? 0 : Infinity, last: months, main: true }; // $0: nothing to draw
       });
       growthRowsEl.querySelectorAll('.extra-curve').forEach((tr) => tr.remove());
+      const extras = extraCurves.map((c, k) => ({
+        name: `${c.short} ${c.pct}`, color: extraColors[k % extraColors.length], main: false, ...extraCurve(c, months),
+      }));
       extraCurves.forEach((c, k) => {
-        const color = extraColors[k % extraColors.length];
         const tr = growthRowsEl.insertRow();
         tr.className = 'extra-curve';
         tr.title = 'Grows at its payoff return, up to the payment plus the interest it saves at the payoff';
-        tr.innerHTML = `<th><span class="key" style="background: ${color}"></span>${c.name} (${c.pct})</th><td class="val"></td><td class="val"></td>`;
+        tr.innerHTML = `<th><span class="key" style="background: ${extras[k].color}"></span>${c.name} (${c.pct})</th><td class="val"></td><td class="val"></td>`;
         const [valEl, gainEl] = tr.querySelectorAll('.val');
-        series.push({ name: `${c.short} ${c.pct}`, color, valEl, gainEl, main: false, ...extraCurve(c, months) });
+        series.push({ ...extras[k], valEl, gainEl });
       });
-      // Each curve only rises or only falls, so its maximum is at one of the ends
-      const top = Math.max(...series.flatMap((sr) => [sr.value(0), sr.value(months)])) * 1.05;
-      growth = null;
-      growthEl.innerHTML = '';
-      if (!(top > 0 && Number.isFinite(top))) {
-        growthHdrEl.textContent = 'Month';
-        series.forEach((sr) => (sr.valEl.textContent = sr.gainEl.textContent = ''));
-        return;
-      }
-      const margin = 40, width = chartW, height = Math.min(400, chartH);
-      const right = width - margin, bottom = height - margin;
-      const xOf = (m) => margin + m / months * (right - margin);
-      const yOf = (v) => bottom - v / top * (bottom - margin);
-      growthEl.style.height = `${height}px`;
-      growthEl.setAttribute('viewBox', `0 0 ${width} ${height}`);
-      growthEl.setAttribute('preserveAspectRatio', 'xMinYMid meet');
-      const line = (x1, y1, x2, y2, color) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${color}"/>`;
-      let svg = '';
-      // Y ticks: smallest 1/2/2.5/5 x 10^n step giving at most 8 ticks
-      const mag = Math.pow(10, Math.floor(Math.log10(top / 8)));
-      const yStep = [1, 2, 2.5, 5, 10].map((k) => k * mag).find((st) => top / st <= 8) || 10 * mag;
-      for (let k = 0; k * yStep <= top; k++) {
-        const y = yOf(k * yStep);
-        svg += line(margin, y, right, y, '#e5e7eb') +
-          `<text x="${margin - 4}" y="${y + 4}" font-size="11" fill="#6b7280" text-anchor="end">${compact.format(k * yStep)}</text>`;
-      }
-      const years = Math.floor(months / 12);
-      const yrPx = (right - margin) / years;
-      const yrStep = yrPx < 16 ? 5 : yrPx < 26 ? 2 : 1;
-      for (let yr = 0; yr <= years; yr++) {
-        const x = xOf(yr * 12);
-        svg += line(x, margin, x, bottom, '#e5e7eb');
-        if (yr % yrStep === 0) svg += `<text x="${x}" y="${height - 20}" font-size="12" fill="#6b7280" text-anchor="middle">${yr}</text>`;
-      }
-      // Axes with arrows, as on the amortization chart
-      svg += line(margin, margin - 6, margin, bottom, '#374151') + line(margin, bottom, right + 16, bottom, '#374151') +
-        `<polygon points="${margin},${margin - 12} ${margin - 4},${margin - 3} ${margin + 4},${margin - 3}" fill="#374151"/>` +
-        `<polygon points="${right + 22},${bottom} ${right + 13},${bottom - 4} ${right + 13},${bottom + 4}" fill="#374151"/>` +
-        `<text x="${width / 2}" y="${height + 6}" font-size="14" font-weight="bold" fill="#374151" text-anchor="middle">Years</text>` +
-        `<text x="${margin}" y="${margin - 18}" font-size="14" font-weight="bold" fill="#374151" text-anchor="middle">$</text>`;
-      series.filter((sr) => sr.first <= months).forEach((sr) => {
-        const pts = Array.from({ length: sr.last - sr.first + 1 }, (_, i) => sr.first + i)
-          .map((m) => `${xOf(m).toFixed(1)} ${yOf(sr.value(m)).toFixed(1)}`);
-        svg += `<path d="M ${pts.join(' L ')}" fill="none" stroke="${sr.color}" stroke-width="2" stroke-linejoin="round"/>`;
-        // Dot at the payoff (all there is to see when the payment itself pays off the loan)
-        if (!sr.main) svg += `<circle cx="${xOf(sr.last)}" cy="${yOf(sr.value(sr.last))}" r="3" fill="${sr.color}"/>`;
-      });
-      growthEl.innerHTML = svg + '<g id="growthMark" pointer-events="none"></g>';
-      growth = { months, series, xOf, yOf, margin, right, bottom };
-      markGrowth(months, false);
+      growthPlot.render(series, months);
+      payoffSectionEl.hidden = !extras.length;
+      payoffPlot.render(extras, months);
     }
 
-    // Show one month in the table and on the curves (the end of the term when not hovering)
-    function markGrowth(m, hovering) {
-      const { months, series, xOf, yOf, margin, right, bottom } = growth;
-      growthHdrEl.textContent = `Month ${m}`;
-      const x = xOf(m);
-      const marks = series.map((sr) => {
-        const v = sr.value(m);
-        sr.valEl.textContent = dollars.format(v);
-        sr.gainEl.textContent = dollars.format(v - sr.put(m));
-        return { color: sr.color, txt: `${sr.name} ${dollars.format(v)}`, y: yOf(v), shown: m >= sr.first && m <= sr.last, main: sr.main };
-      }).filter((mk) => mk.shown);
-      // Place each label at the nearest height where no curve runs through it, keeping them in the curves' order.
-      // Investment and home go first; an extra payment without a free spot nearby gets no label (it's in the table).
-      const textW = (t) => t.length * 14 * 0.56;
-      const left = marks.every((mk) => x - 8 - textW(mk.txt) > margin);
-      const placed = [];
-      for (const mk of [...marks].sort((a, b) => b.main - a.main || a.y - b.y)) {
-        const w = textW(mk.txt);
-        const x0 = left ? x - 8 - w : x + 8;
-        const under = Array.from({ length: 13 }, (_, i) => // months the label spans
-          Math.max(0, Math.min(months, (x0 + i / 12 * w - margin) / (right - margin) * months)));
-        const curveYs = series.flatMap((sr) =>
-          under.filter((t) => t >= sr.first && t <= sr.last).map((t) => yOf(sr.value(t))));
-        const clear = (ly) => ly > margin - 20 && ly <= bottom - 4 &&
-          placed.every((p) => (p.y <= mk.y ? ly >= p.ly + 18 : ly <= p.ly - 18)) &&
-          curveYs.every((cy) => cy < ly - 14 || cy > ly + 5);
-        const offsets = [-10, 20];
-        for (let d = 10; d <= (mk.main ? 120 : 30); d += 10) offsets.push(-10 - d, 20 + d);
-        mk.ly = offsets.map((d) => mk.y + d).find(clear);
-        if (mk.ly === undefined && !mk.main) continue;
-        mk.ly ??= Math.min(mk.y - 10, bottom - 6);
-        if (mk.main && placed.length) placed[0].ly = Math.min(placed[0].ly, mk.ly - 18);
-        placed.push(mk);
+    // A chart of curves by month: { name, color, value(m), put(m), first, last, main, valEl?, gainEl? } on `svgEl`.
+    // With a table header `hdrEl`, hovering fills the table; without one, the month is shown on the chart.
+    function growthChart(svgEl, hdrEl) {
+      let growth = null; // { months, series, xOf, yOf, ... } of the drawn chart
+  
+      function render(series, months) {
+        // Each curve only rises or only falls, so its maximum is at one of the ends
+        const top = Math.max(0, ...series.flatMap((sr) => [sr.value(0), sr.value(months)])) * 1.05;
+        growth = null;
+        svgEl.innerHTML = '';
+        if (!(top > 0 && Number.isFinite(top))) {
+          if (hdrEl) hdrEl.textContent = 'Month';
+          series.forEach((sr) => sr.valEl && (sr.valEl.textContent = sr.gainEl.textContent = ''));
+          return;
+        }
+        const margin = 40, width = chartW, height = Math.min(400, chartH);
+        const right = width - margin, bottom = height - margin;
+        const xOf = (m) => margin + m / months * (right - margin);
+        const yOf = (v) => bottom - v / top * (bottom - margin);
+        svgEl.style.height = `${height}px`;
+        svgEl.setAttribute('viewBox', `0 0 ${width} ${height}`);
+        svgEl.setAttribute('preserveAspectRatio', 'xMinYMid meet');
+        const line = (x1, y1, x2, y2, color) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${color}"/>`;
+        let svg = '';
+        // Y ticks: smallest 1/2/2.5/5 x 10^n step giving at most 8 ticks
+        const mag = Math.pow(10, Math.floor(Math.log10(top / 8)));
+        const yStep = [1, 2, 2.5, 5, 10].map((k) => k * mag).find((st) => top / st <= 8) || 10 * mag;
+        for (let k = 0; k * yStep <= top; k++) {
+          const y = yOf(k * yStep);
+          svg += line(margin, y, right, y, '#e5e7eb') +
+            `<text x="${margin - 4}" y="${y + 4}" font-size="11" fill="#6b7280" text-anchor="end">${compact.format(k * yStep)}</text>`;
+        }
+        const years = Math.floor(months / 12);
+        const yrPx = (right - margin) / years;
+        const yrStep = yrPx < 16 ? 5 : yrPx < 26 ? 2 : 1;
+        for (let yr = 0; yr <= years; yr++) {
+          const x = xOf(yr * 12);
+          svg += line(x, margin, x, bottom, '#e5e7eb');
+          if (yr % yrStep === 0) svg += `<text x="${x}" y="${height - 20}" font-size="12" fill="#6b7280" text-anchor="middle">${yr}</text>`;
+        }
+        // Axes with arrows, as on the amortization chart
+        svg += line(margin, margin - 6, margin, bottom, '#374151') + line(margin, bottom, right + 16, bottom, '#374151') +
+          `<polygon points="${margin},${margin - 12} ${margin - 4},${margin - 3} ${margin + 4},${margin - 3}" fill="#374151"/>` +
+          `<polygon points="${right + 22},${bottom} ${right + 13},${bottom - 4} ${right + 13},${bottom + 4}" fill="#374151"/>` +
+          `<text x="${width / 2}" y="${height + 6}" font-size="14" font-weight="bold" fill="#374151" text-anchor="middle">Years</text>` +
+          `<text x="${margin}" y="${margin - 18}" font-size="14" font-weight="bold" fill="#374151" text-anchor="middle">$</text>`;
+        series.filter((sr) => sr.first <= months).forEach((sr) => {
+          const pts = Array.from({ length: sr.last - sr.first + 1 }, (_, i) => sr.first + i)
+            .map((m) => `${xOf(m).toFixed(1)} ${yOf(sr.value(m)).toFixed(1)}`);
+          svg += `<path d="M ${pts.join(' L ')}" fill="none" stroke="${sr.color}" stroke-width="2" stroke-linejoin="round"/>`;
+          // Dots at the payment and at the payoff (one dot when the payment itself pays off the loan)
+          if (!sr.main) svg += [sr.first, sr.last].map((m) => `<circle cx="${xOf(m)}" cy="${yOf(sr.value(m))}" r="3" fill="${sr.color}"/>`).join('');
+        });
+        svgEl.innerHTML = svg + '<g class="growth-mark" pointer-events="none"></g>';
+        // At rest: the end of the term, or without a table the last payoff, where every curve has its label
+        const rest = hdrEl ? months : Math.min(months, Math.max(...series.map((sr) => sr.last)));
+        growth = { months, rest, series, xOf, yOf, margin, right, bottom };
+        mark(rest, false);
       }
-      document.getElementById('growthMark').innerHTML =
-        (hovering ? `<line x1="${x}" y1="${margin}" x2="${x}" y2="${bottom}" stroke="#6b7280" stroke-dasharray="2,2"/>` : '') +
-        marks.map((mk) =>
-          `<circle cx="${x}" cy="${mk.y}" r="4" fill="${mk.color}" stroke="#fafafa" stroke-width="2"/>` +
-          (mk.ly === undefined ? '' : `<text x="${left ? x - 8 : x + 8}" y="${mk.ly}" font-size="14" fill="#374151" text-anchor="${left ? 'end' : 'start'}" ` +
-          `stroke="#fafafa" stroke-width="4" stroke-linejoin="round" paint-order="stroke">${mk.txt}</text>`)).join('');
-    }
 
-    const hoverGrowth = (e) => {
-      if (!growth) return;
-      const x = new DOMPoint(e.clientX, e.clientY).matrixTransform(growthEl.getScreenCTM().inverse()).x;
-      const frac = (x - growth.margin) / (growth.right - growth.margin);
-      if (frac < -0.02 || frac > 1.05) return leaveGrowth();
-      markGrowth(Math.round(Math.max(0, Math.min(1, frac)) * growth.months), true);
-    };
-    const leaveGrowth = () => { if (growth) markGrowth(growth.months, false); };
-    growthEl.onpointermove = growthEl.onpointerdown = hoverGrowth;
-    growthEl.onpointerleave = (e) => { if (e.pointerType === 'mouse') leaveGrowth(); };
-    growthEl.onpointercancel = leaveGrowth;
+      // Show one month in the table and on the curves (`rest` when not hovering)
+      function mark(m, hovering) {
+        const { months, series, xOf, yOf, margin, right, bottom } = growth;
+        if (hdrEl) hdrEl.textContent = `Month ${m}`;
+        const x = xOf(m);
+        const marks = series.map((sr) => {
+          const v = sr.value(m);
+          if (sr.valEl) {
+            sr.valEl.textContent = dollars.format(v);
+            sr.gainEl.textContent = dollars.format(v - sr.put(m));
+          }
+          // Without a table the label shows the gain alone: the value less what was paid in so far
+          const shown = hdrEl ? dollars.format(v) : `+${dollars.format(v - sr.put(m))}`;
+          return { color: sr.color, txt: `${sr.name} ${shown}`, y: yOf(v), shown: m >= sr.first && m <= sr.last, main: sr.main };
+        }).filter((mk) => mk.shown);
+        // Place each label at the nearest height where no curve runs through it, keeping them in the curves' order.
+        // Investment and home go first; with a table, an extra payment without a free spot nearby gets no label.
+        const textW = (t) => t.length * 14 * 0.56;
+        const left = marks.every((mk) => x - 8 - textW(mk.txt) > margin);
+        const placed = [];
+        for (const mk of [...marks].sort((a, b) => b.main - a.main || a.y - b.y)) {
+          const w = textW(mk.txt);
+          const x0 = left ? x - 8 - w : x + 8;
+          const under = Array.from({ length: 13 }, (_, i) => // months the label spans
+            Math.max(0, Math.min(months, (x0 + i / 12 * w - margin) / (right - margin) * months)));
+          const curveYs = series.flatMap((sr) =>
+            under.filter((t) => t >= sr.first && t <= sr.last).map((t) => yOf(sr.value(t))));
+          const clear = (ly) => ly > margin - 20 && ly <= bottom - 4 &&
+            placed.every((p) => (p.y <= mk.y ? ly >= p.ly + 18 : ly <= p.ly - 18)) &&
+            curveYs.every((cy) => cy < ly - 14 || cy > ly + 5);
+          const offsets = [-10, 20];
+          for (let d = 10; d <= (mk.main || !hdrEl ? 120 : 30); d += 10) offsets.push(-10 - d, 20 + d);
+          mk.ly = offsets.map((d) => mk.y + d).find(clear);
+          if (mk.ly === undefined && !mk.main && hdrEl) continue;
+          mk.ly ??= Math.min(mk.y - 10, bottom - 6);
+          if (mk.main && placed.length) placed[0].ly = Math.min(placed[0].ly, mk.ly - 18);
+          placed.push(mk);
+        }
+        svgEl.querySelector('.growth-mark').innerHTML =
+          (hovering ? `<line x1="${x}" y1="${margin}" x2="${x}" y2="${bottom}" stroke="#6b7280" stroke-dasharray="2,2"/>` : '') +
+          (hovering && !hdrEl ? `<text x="${x}" y="${margin - 6}" font-size="12" fill="#6b7280" text-anchor="middle">Month ${m}</text>` : '') +
+          marks.map((mk) =>
+            `<circle cx="${x}" cy="${mk.y}" r="4" fill="${mk.color}" stroke="#fafafa" stroke-width="2"/>` +
+            (mk.ly === undefined ? '' : `<text x="${left ? x - 8 : x + 8}" y="${mk.ly}" font-size="14" fill="#374151" text-anchor="${left ? 'end' : 'start'}" ` +
+            `stroke="#fafafa" stroke-width="4" stroke-linejoin="round" paint-order="stroke">${mk.txt}</text>`)).join('');
+      }
+
+      const leave = () => { if (growth) mark(growth.rest, false); };
+      const hover = (e) => {
+        if (!growth) return;
+        const x = new DOMPoint(e.clientX, e.clientY).matrixTransform(svgEl.getScreenCTM().inverse()).x;
+        const frac = (x - growth.margin) / (growth.right - growth.margin);
+        if (frac < -0.02 || frac > 1.05) return leave();
+        mark(Math.round(Math.max(0, Math.min(1, frac)) * growth.months), true);
+      };
+      svgEl.onpointermove = svgEl.onpointerdown = hover;
+      svgEl.onpointerleave = (e) => { if (e.pointerType === 'mouse') leave(); };
+      svgEl.onpointercancel = leave;
+      // Touch: tapping elsewhere puts the chart back to the end of the term
+      document.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'mouse' && !svgEl.contains(e.target)) leave(); });
+      return { render };
+    }
+    const growthPlot = growthChart(growthEl, growthHdrEl);
+    const payoffSectionEl = document.getElementById('payoffSection');
+    const payoffPlot = growthChart(document.getElementById('payoffChart'), null);
 
     // "Hover/Tap to interact" overlay: fades away on the first touch of the chart
     const hideHint = () => document.getElementById('hint').classList.add('gone');
@@ -1325,7 +1356,6 @@
 
     document.addEventListener('pointerdown', (e) => {
       if (e.pointerType !== 'mouse' && !chartEl.contains(e.target)) handleMouseLeave();
-      if (e.pointerType !== 'mouse' && !growthEl.contains(e.target)) leaveGrowth();
     });
     window.addEventListener('resize', () => { if (currentResult) update(); });
 
