@@ -20,15 +20,15 @@
   - **One-off:** lump sums after any payment #, each with an optional **recast**. A recast re-amortizes the balance over the remaining original term, which lowers the payment and keeps the payoff date; the row shows by how much the payment drops.
   - **Interest saved**, for each extra payment and for all together. Each payment counts what it saves on top of the ones before it (the monthly extra comes first), so a later payment never changes the interest saved by an earlier one. A later recast does: it turns the savings so far into lower payments.
   - **Summary note:** new payment, interest saved, and months paid off early.
-- **Amortization chart:**
+- **Loan amortization:**
   - Stacked principal and interest areas, with a grey band for other costs.
   - Labelled monthly-payment levels, including each new level after a recast.
   - Total interest and principal shown inside their areas.
   - A line marking the current payment.
   - **Hover:** shows interest and principal summed from the current payment to the hover point, and from there to payoff. Small markers show each range.
-- **Investment vs home value** (experimental, hidden for now): a one-time investment at a given APR against a home price at a given growth rate, over the mortgage term. Both compound once a year. The home price follows the loan amount, taken as 80% of the price, until you enter your own; clear the field to follow again.
+- **Investment vs home value:** a one-time investment at a given APY against a home price at a given growth rate, over the mortgage term. Both compound once a year; a note by each rate says how long the value takes to double (or halve). The home price follows the loan amount, taken as 80% of the price, until you enter your own; clear the field to follow again.
 - **Shareable links:** the main inputs are kept in the URL.
-- **Average I curve, Ī** (add `&avg` to the URL, e.g. https://okdzhimiev.github.io/mortgage/?loan=700000&apr=7&avg): a dashed line of (interest + other costs) paid to date divided by the number of payments; hover shows its value.
+- **Average interest curve, Ī** (the **Show Average Interest** checkbox by the chart title, kept in the URL as `&avg`, e.g. https://okdzhimiev.github.io/mortgage/?loan=700000&apr=7&avg): a dashed line of (interest + other costs) paid to date divided by the number of payments; hover shows its value.
 
 ## License
 Copyright (C) 2026 Oleg Dzhimiev

@@ -6,7 +6,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><clipPath id='c'><rect width='32' height='32' rx='6'/></clipPath><g clip-path='url(%23c)'><rect width='32' height='32' fill='%23f87171'/><path d='M0 26Q20 23 32 4V32H0Z' fill='%2310b981'/></g></svg>">
-  <title>Mortgage Calculator v2026.12.09</title>
+  <title>Mortgage Calculator v2026.12.10</title>
   <style>
     * {
       box-sizing: border-box;
@@ -184,6 +184,17 @@
       outline: none;
       box-shadow: 0 0 0 2px rgba(59,130,246,0.15);
     }
+    .opt {
+      margin-left: 1rem;
+      font-size: 0.9rem;
+      font-weight: normal;
+      color: #4b5563;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .opt input {
+      vertical-align: -1px;
+    }
     #chart-container {
       margin-bottom: 1rem;
       position: relative;
@@ -215,7 +226,7 @@
       overflow: visible;
       cursor: pointer;
     }
-    /* Investment vs home value (experimental) */
+    /* Investment vs home value */
     .growth {
       margin-top: 2rem;
     }
@@ -233,6 +244,10 @@
       height: 3px;
       margin-right: 0.4rem;
       vertical-align: middle;
+    }
+    .growth .dbl {
+      color: #6b7280;
+      white-space: nowrap;
     }
     #growthChart {
       display: block;
@@ -304,7 +319,7 @@
   </style>
 </head>
 <body>
-  <h1>Mortgage Calculator <span class="ver">v2026.12.09</span></h1>
+  <h1>Mortgage Calculator <span class="ver">v2026.12.10</span></h1>
 
   <div class="panels">
   <table class="tbl">
@@ -353,7 +368,8 @@
   <div id="error"></div>
 
   <div id="chart-container">
-    <h3 style="color: #374151;">Amortization Chart</h3>
+    <h3 style="color: #374151;">Loan Amortization
+      <label class="opt" title="Interest + other costs paid to date, divided by the number of payments"><input type="checkbox" id="showAvg"> Show Average Interest</label></h3>
     <div class="hint" id="hint"><span class="mouse">Hover to interact</span><span class="touch">Tap to interact</span></div>
     <svg id="chart" viewBox="0 0 800 500" preserveAspectRatio="xMinYMid meet"></svg>
   </div>
@@ -372,8 +388,8 @@
   </table>
   </div>
 
-  <section class="growth" hidden><!-- hidden for now: remove the attribute to show it -->
-    <h3>Investment vs Home Value <small>(experimental)</small></h3>
+  <section class="growth">
+    <h3>Investment vs Home Value</h3>
     <div class="panels">
       <table class="tbl">
         <tr><th colspan="2">Inputs</th></tr>
@@ -382,8 +398,8 @@
           <td><input type="number" inputmode="decimal" id="invest" min="0" step="1000" value="100000"></td>
         </tr>
         <tr>
-          <td><label for="investRate" title="Compounded once a year">Investment APR (%)</label></td>
-          <td><input type="number" id="investRate" min="-99" step="0.1" value="7"></td>
+          <td><label for="investRate" title="Annual percentage yield: what the investment grows by each year">Investment APY (%)</label></td>
+          <td><input type="number" id="investRate" min="-99" step="0.1" value="7"> <small class="dbl" id="investDbl"></small></td>
         </tr>
         <tr>
           <td><label for="home" title="Home price at year 0. Follows the loan amount, taken as 80% of the price, until you enter your own; clear it to follow again">Home Price ($)</label></td>
@@ -391,14 +407,14 @@
         </tr>
         <tr>
           <td><label for="homeRate" title="Compounded once a year">Home Growth (%/yr)</label></td>
-          <td><input type="number" id="homeRate" min="-99" step="0.1" value="4"></td>
+          <td><input type="number" id="homeRate" min="-99" step="0.1" value="4"> <small class="dbl" id="homeDbl"></small></td>
         </tr>
       </table>
       <div class="tbl-scroll">
       <table class="tbl out">
         <tr><th></th><th id="growthHdr">Month</th><th>Gain</th></tr>
         <tr><th><span class="key" style="background: #2563eb"></span>Investment</th><td class="val" id="investVal"></td><td class="val" id="investGain"></td></tr>
-        <tr><th><span class="key" style="background: #d97706"></span>Home</th><td class="val" id="homeVal"></td><td class="val" id="homeGain"></td></tr>
+        <tr><th><span class="key" style="background: #059669"></span>Home</th><td class="val" id="homeVal"></td><td class="val" id="homeGain"></td></tr>
       </table>
       </div>
     </div>
@@ -457,8 +473,9 @@
     let avgIntr = [];       // avgIntr[i]: (interest + other costs) paid through month i + 1, divided by i + 1 payments
     let chartYTotal = 0;    // y of the P&I + other costs line (same as chartYMonthly without other costs)
     let chartAvgY = null;   // month index -> y of the average-interest line (null past the last payment)
-    // Average-interest curve is opt-in: ?avg (a bare flag; avg=0 or avg=false turns it off)
-    const showAvg = ((v) => v !== null && !['0', 'false'].includes(v))(new URLSearchParams(location.search).get('avg'));
+    // Average-interest curve is opt-in: a checkbox, kept in the URL as ?avg (a bare flag; avg=0 or avg=false turns it off)
+    const showAvgEl = document.getElementById('showAvg');
+    showAvgEl.checked = ((v) => v !== null && !['0', 'false'].includes(v))(new URLSearchParams(location.search).get('avg'));
 
     function getInputs() {
       return {
@@ -852,7 +869,7 @@
       chartEl.innerHTML += wm(0.75, yPrincOf, () => height - margin, "#047857", "Total Principal", totalPayments - totalInterest);
       // Average interest + other costs per payment to date: cumulative (interest + other) / number of payments made
       chartAvgY = null;
-      if (showAvg) {
+      if (showAvgEl.checked) {
         let cum = 0;
         avgIntr = schedule.map((m, i) => (cum += m.interest + otherCost) / (i + 1));
         const avgEnd = paidOffEarly && lastIdx > 0 ? lastIdx - 1 : lastIdx; // skip a partial final payment
@@ -1100,24 +1117,38 @@
       renderGrowth(); // shares the main chart's size and term
     }
 
-    // --- Investment vs home value (experimental) ---
+    // --- Investment vs home value ---
     // Two independent lump sums, each compounded once a year, over the mortgage term.
     const growthEl = document.getElementById('growthChart');
     const growthHdrEl = document.getElementById('growthHdr');
     const growthInputs = ['invest', 'investRate', 'home', 'homeRate'].map((id) => document.getElementById(id));
     const growthSeries = [
       { name: 'Investment', color: '#2563eb', key: 'invest' },
-      { name: 'Home', color: '#d97706', key: 'home' },
+      { name: 'Home', color: '#059669', key: 'home' },
     ].map((sr) => ({
       ...sr,
       amountEl: document.getElementById(sr.key),
       rateEl: document.getElementById(`${sr.key}Rate`),
       valEl: document.getElementById(`${sr.key}Val`),
       gainEl: document.getElementById(`${sr.key}Gain`),
+      dblEl: document.getElementById(`${sr.key}Dbl`),
     }));
+    // Next to a yearly rate: how long the value takes to double (or halve)
+    function doublingNote(rate) {
+      if (rate === 0) return 'stays flat';
+      if (rate <= -1) return 'all gone in a year';
+      const yrs = Math.log(rate > 0 ? 2 : 0.5) / Math.log(1 + rate);
+      return `${rate > 0 ? 'doubles' : 'halves'} every ${+yrs.toFixed(1)} years`;
+    }
     const growthRowsEl = growthHdrEl.closest('tbody');
     const dollars = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
     const compact = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 2 });
+    // Chart labels: whole dollars, or 3 digits ($762K) on narrow charts so they fit
+    const labelFmt = (opts) => [
+      new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0, ...opts }),
+      new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', notation: 'compact', maximumSignificantDigits: 3, ...opts }),
+    ];
+    const labelVal = labelFmt({}), labelGain = labelFmt({ signDisplay: 'exceptZero' });
     let growth = null; // { months, series, xOf, yOf, ... } of the drawn chart
 
     function renderGrowth() {
@@ -1125,6 +1156,7 @@
       const series = growthSeries.map((sr) => {
         const start = Math.max(0, parseFloat(sr.amountEl.value) || 0);
         const rate = Math.max(-1, (parseFloat(sr.rateEl.value) || 0) / 100);
+        sr.dblEl.textContent = doublingNote(rate);
         return { ...sr, value: (m) => start * Math.pow(1 + rate, m / 12), put: () => start, first: start > 0 ? 0 : Infinity, last: months }; // $0: nothing to draw
       });
       // Each curve only rises or only falls, so its maximum is at one of the ends
@@ -1185,8 +1217,10 @@
       const marks = series.map((sr) => {
         const v = sr.value(m);
         sr.valEl.textContent = dollars.format(v);
-        sr.gainEl.textContent = dollars.format(v - sr.put(m));
-        return { color: sr.color, txt: `${sr.name} ${dollars.format(v)}`, y: yOf(v), shown: m >= sr.first && m <= sr.last };
+        const gain = v - sr.put(m);
+        sr.gainEl.textContent = dollars.format(gain);
+        const k = chartW < 600 ? 1 : 0;
+        return { color: sr.color, txt: `${sr.name} ${labelVal[k].format(v)} (${labelGain[k].format(gain)})`, y: yOf(v), shown: m >= sr.first && m <= sr.last };
       }).filter((mk) => mk.shown);
       // Place each label at the nearest height where no curve runs through it, keeping them in the curves' order
       const textW = (t) => t.length * 14 * 0.56;
@@ -1258,7 +1292,7 @@
 
     // Major inputs <-> URL, e.g. ?loan=806500&apr=6.624&term=30&other_costs=450
     const urlInputs = [['loan', loanEl], ['apr', aprEl], ['term', termEl], ['other_costs', otherEl], ['extra_monthly', extraMoEl]];
-    // Experimental inputs: only added to the URL once changed from their defaults
+    // Optional inputs: only added to the URL once changed from their defaults
     const urlOptional = ['invest', 'invest_apr', 'home', 'home_growth'].map((key, k) => [key, growthInputs[k]]);
     const params = new URLSearchParams(location.search);
     for (const [key, el] of [...urlInputs, ...urlOptional]) {
@@ -1279,12 +1313,14 @@
         if (el === homeEl ? !homeCustom : el.value === el.defaultValue) p.delete(key);
         else p.set(key, el.value);
       }
+      if (showAvgEl.checked) p.set('avg', ''); else p.delete('avg');
       // URLSearchParams writes a bare flag as "avg="; keep it bare
       const q = p.toString().replace(/(^|&)avg=(?=&|$)/, '$1avg');
       history.replaceState(null, '', `${location.pathname}?${q}${location.hash}`);
     }
     loanEl.oninput = aprEl.oninput = termEl.oninput = otherEl.oninput = extraMoEl.oninput = () => { syncHome(); syncUrl(); update(); };
     paymentNumEl.oninput = update;
+    showAvgEl.onchange = () => { syncUrl(); update(); };
     growthInputs.forEach((el) => (el.oninput = () => {
       if (el === homeEl) homeCustom = el.value !== '';
       syncUrl();
