@@ -3,7 +3,7 @@
 - Safe. No 3rd party deps, no building, no web server. 
 - Private. Personal data is not sent anywhere - stays in your browser.
 - One can simply open index.html as a file in a browser.
-- Live demo: https://okdzhimiev.github.io/mortgage/?loan=700000&apr=7
+- Live: https://mortgagestrats.com/?loan=700000&apr=7 (mirror: https://okdzhimiev.github.io/mortgage/?loan=700000&apr=7)
 
 ![Screenshot](screenshot.png)
 
@@ -28,7 +28,7 @@
   - **Hover:** shows interest and principal summed from the current payment to the hover point, and from there to payoff. Small markers show each range.
 - **Investment vs home value:** a one-time investment at a given APY against a home price at a given growth rate, over the mortgage term. Both compound once a year; a note by each rate says how long the value takes to double (or halve). The home price follows the loan amount, taken as 80% of the price, until you enter your own; clear the field to follow again.
 - **Shareable links:** the main inputs are kept in the URL.
-- **Average interest curve, Ī** (the **Show Average Interest** checkbox by the chart title, kept in the URL as `&avg`, e.g. https://okdzhimiev.github.io/mortgage/?loan=700000&apr=7&avg): a dashed line of (interest + other costs) paid to date divided by the number of payments; hover shows its value.
+- **Average interest curve, Ī** (the **Show Average Interest** checkbox by the chart title, kept in the URL as `&avg`, e.g. https://mortgagestrats.com/?loan=700000&apr=7&avg): a dashed line of (interest + other costs) paid to date divided by the number of payments; hover shows its value.
 
 ## License
 Copyright (C) 2026 Oleg Dzhimiev
