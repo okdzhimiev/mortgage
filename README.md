@@ -3,7 +3,7 @@
 - Safe. No 3rd party deps, no building, no web server. 
 - Private. Personal data is not sent anywhere - stays in your browser.
 - One can simply open index.html as a file in a browser.
-- Live: https://mortgagestrats.com/?loan=700000&apr=7 (mirror: https://okdzhimiev.github.io/mortgage/?loan=700000&apr=7)
+- Live: https://mortgagestrats.com/?loan=700000&apr=7
 
 ![Screenshot](screenshot.png)
 
