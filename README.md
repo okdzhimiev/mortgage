@@ -30,7 +30,7 @@
   - **Hover:** shows interest and principal summed from the current payment to the hover point, and from there to payoff. Small markers show each range.
 - **Investment vs home value:** a one-time investment at a given APY against a home price at a given growth rate, over the mortgage term. Both compound once a year; a note by each rate says how long the value takes to double (or halve). The money invested follows the down payment, and the home price follows the one in the main inputs, until you enter your own; clear a field to follow again. A dashed **equity** line shows the home value minus the remaining loan balance, extra payments included. Its gain is after interest: equity minus the down payment and all loan payments so far. Other costs and saved rent are not counted.
 - **Shareable links:** the main inputs are kept in the URL. The home price is `loan` + `down`; links without `down` assume 20%. `?price=500000&down=100000` works too.
-- **Average interest curve, Ī** (the **Show Average Interest** checkbox by the chart title, kept in the URL as `&avg`, e.g. https://mortgagestrats.com/?loan=700000&apr=7&avg): a dashed line of (interest + other costs) paid to date divided by the number of payments; hover shows its value.
+- **Average loss to date** (the **Show Average Loss to Date** checkbox by the chart title, kept in the URL as `&avg`, e.g. https://mortgagestrats.com/?loan=700000&apr=7&avg): a dashed line showing, at each month, the loss so far (interest + other costs, the money that doesn't pay down the loan) divided by the number of payments made; hover shows its value.
 
 ## License
 Copyright (C) 2026 Oleg Dzhimiev

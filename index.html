@@ -467,7 +467,7 @@
 
   <div id="chart-container">
     <h3 style="color: #374151;">Loan Amortization
-      <label class="opt" title="Interest + other costs paid to date, divided by the number of payments"><input type="checkbox" id="showAvg"> Show Average Interest</label></h3>
+      <label class="opt" title="Loss: interest + other costs, the money that doesn't pay down the loan. At each month: all of it paid from the first payment up to then, divided by the number of payments made"><input type="checkbox" id="showAvg"> Show Average Loss to Date ($/mo)</label></h3>
     <div class="hint" id="hint"><span class="mouse">Hover to interact</span><span class="touch">Tap to interact</span></div>
     <svg id="chart" viewBox="0 0 800 500" preserveAspectRatio="xMinYMid meet"></svg>
   </div>
@@ -593,8 +593,8 @@
     let chartYMonthly = 0;  // y of the original P&I line, for placing hover labels
     let avgIntr = [];       // avgIntr[i]: (interest + other costs) paid through month i + 1, divided by i + 1 payments
     let chartYTotal = 0;    // y of the P&I + other costs line (same as chartYMonthly without other costs)
-    let chartAvgY = null;   // month index -> y of the average-interest line (null past the last payment)
-    // Average-interest curve is opt-in: a checkbox, kept in the URL as ?avg (a bare flag; avg=0 or avg=false turns it off)
+    let chartAvgY = null;   // month index -> y of the average-loss line (null past the last payment)
+    // Average-loss (interest + other costs) curve is opt-in: a checkbox, kept in the URL as ?avg (a bare flag; avg=0 or avg=false turns it off)
     const showAvgEl = document.getElementById('showAvg');
     showAvgEl.checked = ((v) => v !== null && !['0', 'false'].includes(v))(new URLSearchParams(location.search).get('avg'));
 
@@ -988,7 +988,7 @@
       const yPrincOf = (j) => yOf(schedule[j].principal);
       chartEl.innerHTML += wm(0.25, (j) => yOf(schedule[j].payment), yPrincOf, "#b91c1c", "Total Interest", totalInterest);
       chartEl.innerHTML += wm(0.75, yPrincOf, () => height - margin, "#047857", "Total Principal", totalPayments - totalInterest);
-      // Average interest + other costs per payment to date: cumulative (interest + other) / number of payments made
+      // Average loss (interest + other costs) per payment to date: cumulative (interest + other) / number of payments made
       chartAvgY = null;
       if (showAvgEl.checked) {
         let cum = 0;
@@ -1089,7 +1089,7 @@
           hoverLabelsG.appendChild(t);
         }
         hoverLabelsG.appendChild(document.createElementNS(ns0, "g")); // range markers
-        hoverLabelsG.appendChild(document.createElementNS(ns0, "g")); // average-interest dot + value
+        hoverLabelsG.appendChild(document.createElementNS(ns0, "g")); // average-loss dot + value
         chartEl.appendChild(hoverLabelsG);
       }
       const yIntr = chartYMonthly + 26; // just below the monthly payment line
@@ -1124,9 +1124,9 @@
         if (svgX < chartEndX - 10) marks += tri(svgX, yc, -1, color) + tri(chartEndX, yc, 1, color);
       }
       hoverLabelsG.children[4].innerHTML = marks;
-      // Average interest + other costs per payment up to the hover month
+      // Average loss (interest + other costs) per payment up to the hover month
       const ay = chartAvgY && chartAvgY(monthIdx);
-      const avgTxt = ay == null ? '' : `Ī = ${formatter.format(avgIntr[monthIdx])}`;
+      const avgTxt = ay == null ? '' : `Avg loss to date ${formatter.format(avgIntr[monthIdx])}/mo`;
       // Keep clear of the interest/principal sums: try above the dot (the line falls away to the right), then below, then further out
       const taken = [0, 1, 2, 3].map((k) => +hoverLabelsG.children[k].getAttribute('y'));
       const fsA = fs * 0.8;
