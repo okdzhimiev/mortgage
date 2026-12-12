@@ -28,7 +28,7 @@
   - Total interest and principal shown inside their areas.
   - A line marking the current payment.
   - **Hover:** shows interest and principal summed from the current payment to the hover point, and from there to payoff. Small markers show each range.
-- **Investment vs home value:** a one-time investment at a given APY against a home price at a given growth rate, over the mortgage term. Both compound once a year; a note by each rate says how long the value takes to double (or halve). The home price follows the one in the main inputs until you enter your own; clear the field to follow again.
+- **Investment vs home value:** a one-time investment at a given APY against a home price at a given growth rate, over the mortgage term. Both compound once a year; a note by each rate says how long the value takes to double (or halve). The money invested follows the down payment, and the home price follows the one in the main inputs, until you enter your own; clear a field to follow again.
 - **Shareable links:** the main inputs are kept in the URL. The home price is `loan` + `down`; links without `down` assume 20%. `?price=500000&down=100000` works too.
 - **Average interest curve, Ī** (the **Show Average Interest** checkbox by the chart title, kept in the URL as `&avg`, e.g. https://mortgagestrats.com/?loan=700000&apr=7&avg): a dashed line of (interest + other costs) paid to date divided by the number of payments; hover shows its value.
 

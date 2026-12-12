@@ -492,8 +492,8 @@
       <table class="tbl">
         <tr><th colspan="2">Inputs</th></tr>
         <tr>
-          <td><label for="invest" title="One-time investment at year 0, returns reinvested">Money Invested ($)</label></td>
-          <td><input type="number" inputmode="decimal" id="invest" min="0" step="1000" value="100000"></td>
+          <td><label for="invest" title="One-time investment at year 0, returns reinvested. Follows the down payment in the main inputs until you enter your own; clear it to follow again">Money Invested ($)</label></td>
+          <td><input type="number" inputmode="decimal" id="invest" min="0" step="1000" value="25000"></td>
         </tr>
         <tr>
           <td><label for="investRate" title="Annual percentage yield: what the investment grows by each year">Investment APY (%)</label></td>
@@ -1474,20 +1474,22 @@
     } else {
       syncLoan(loanEl);
     }
-    // Home price of the investment comparison: follows the price above, unless the user (or the URL) gave one
-    const homeEl = document.getElementById('home');
-    let homeCustom = Number.isFinite(parseFloat(params.get('home')));
-    function syncHome() {
-      if (!homeCustom) homeEl.value = num(priceEl);
+    const downPaid = () => Math.min(num(priceEl), num(downEl));
+    // Starting values of the investment comparison: the money invested follows the down payment, the home
+    // price follows the price above, each until the user (or the URL) gives its own
+    const followers = new Map([['invest', downPaid], ['home', () => num(priceEl)]].map(([key, source]) =>
+      [document.getElementById(key), { source, custom: Number.isFinite(parseFloat(params.get(key))) }]));
+    function syncGrowth() {
+      for (const [el, f] of followers) if (!f.custom) el.value = f.source();
     }
-    syncHome();
+    syncGrowth();
     function syncUrl() {
       const p = new URLSearchParams(location.search);
       for (const [key, el] of urlInputs) p.set(key, el.value);
-      p.set('down', Math.min(num(priceEl), num(downEl)));
+      p.set('down', downPaid());
       p.delete('price'); // = loan + down
       for (const [key, el] of urlOptional) {
-        if (el === homeEl ? !homeCustom : el.value === el.defaultValue) p.delete(key);
+        if (followers.has(el) ? !followers.get(el).custom : el.value === el.defaultValue) p.delete(key);
         else p.set(key, el.value);
       }
       if (showAvgEl.checked) p.set('avg', ''); else p.delete('avg');
@@ -1496,20 +1498,20 @@
       history.replaceState(null, '', `${location.pathname}?${q}${location.hash}`);
     }
     [priceEl, downEl, downPctEl, loanEl].forEach((el) => {
-      el.oninput = () => { syncLoan(el); syncHome(); syncUrl(); update(); };
+      el.oninput = () => { syncLoan(el); syncGrowth(); syncUrl(); update(); };
     });
     // Done typing: tidy up an empty or too large down payment
-    downEl.onchange = () => { downEl.value = Math.min(num(priceEl), num(downEl)); };
+    downEl.onchange = () => { downEl.value = downPaid(); };
     downPctEl.onchange = () => { downPctEl.value = cents(downPct); };
     aprEl.oninput = termEl.oninput = otherEl.oninput = extraMoEl.oninput = () => { syncUrl(); update(); };
     paymentNumEl.oninput = update;
     showAvgEl.onchange = () => { syncUrl(); update(); };
     growthInputs.forEach((el) => (el.oninput = () => {
-      if (el === homeEl) homeCustom = el.value !== '';
+      if (followers.has(el)) followers.get(el).custom = el.value !== '';
       syncUrl();
       renderGrowth();
     }));
-    homeEl.onchange = () => { syncHome(); renderGrowth(); }; // left empty: back to following the loan
+    for (const el of followers.keys()) el.onchange = () => { syncGrowth(); renderGrowth(); }; // left empty: back to following
     addEventEl.onclick = () => {
       // First entry starts at the current payment, each next one a month after the entry above it
       const after = events.length ? events[events.length - 1].after + 1 : Math.max(0, parseInt(paymentNumEl.value) || 0);
