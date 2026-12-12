@@ -286,6 +286,15 @@
       margin-bottom: 1rem;
       position: relative;
     }
+    /* Reads the hovered month as "pay this, save that"; fixed height so the chart doesn't jump */
+    #chartNote {
+      min-height: 1.5em;
+      line-height: 1.5;
+      color: #4b5563;
+      font-variant-numeric: tabular-nums;
+    }
+    #chartNote .pay { color: #047857; font-weight: 600; }
+    #chartNote .save { color: #b91c1c; font-weight: 600; }
     .hint {
       position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
       pointer-events: none;
@@ -373,6 +382,9 @@
       .panels > * {
         min-width: 0;
         max-width: 100%;
+      }
+      #chartNote {
+        min-height: 4.5em;
       }
       /* Results table scrolls sideways; row names stay pinned on the left */
       .tbl-scroll {
@@ -468,6 +480,7 @@
   <div id="chart-container">
     <h3 style="color: #374151;">Loan Amortization
       <label class="opt" title="Loss: interest + other costs, the money that doesn't pay down the loan. At each month: all of it paid from the first payment up to then, divided by the number of payments made"><input type="checkbox" id="showAvg"> Show Average Loss to Date ($/mo)</label></h3>
+    <div id="chartNote"></div>
     <div class="hint" id="hint"><span class="mouse">Hover to interact</span><span class="touch">Tap to interact</span></div>
     <svg id="chart" viewBox="0 0 800 500" preserveAspectRatio="xMinYMid meet"></svg>
   </div>
@@ -1031,6 +1044,13 @@
       return schedule.slice(0, idx + 1).reduce((sum, m) => sum + m.principal + (m.extra || 0), 0);
     }
 
+    // Paying the principal of the next payments now skips exactly their interest: the loan moves ahead by that
+    // many payments. That holds while payments stay level, so not with a lump sum or recast still to come.
+    const chartNoteEl = document.getElementById('chartNote');
+    function resetChartNote() {
+      chartNoteEl.textContent = currentResult ? 'Pick a month on the chart to see how much interest you save by paying the principal up to it early.' : '';
+    }
+
     function handleMouseMove(e) {
       if (!currentResult) return;
       const point = chartEl.createSVGPoint();
@@ -1076,6 +1096,20 @@
         intrHoverToEndStr = formatter.format(intrHoverToEnd);
         princCurrToHoverStr = formatter.format(princCurrToHover);
         princHoverToEndStr = formatter.format(princHoverToEnd);
+        const skipped = Math.min(hoverIdx + 1, currentResult.payoffMonth) - currPayment;
+        const level = !events.some((ev) => ev.after > currPayment && (ev.amount > 0 || ev.recast));
+        const pay = `<span class="pay">${princCurrToHoverStr}</span>`, save = `<span class="save">${intrCurrToHoverStr}</span>`;
+        if (skipped <= 0) {
+          resetChartNote();
+        } else if (level) {
+          chartNoteEl.innerHTML = `Pay ${pay} extra ${currPayment > 0 ? `after payment #${currPayment}` : 'up front'} to save ${save} in interest and finish ${skipped} month${skipped > 1 ? 's' : ''} sooner`;
+          princCurrToHoverStr = `Pay ${princCurrToHoverStr}`;
+          intrCurrToHoverStr = `Save ${intrCurrToHoverStr}`;
+        } else {
+          chartNoteEl.innerHTML = `Payments ${currPayment + 1}–${currPayment + skipped}: ${pay} principal, ${save} interest`;
+        }
+        intrHoverToEndStr += ' left';
+        princHoverToEndStr += ' left';
       }
       // Sums printed directly on the plot, either side of the hover line
       const ns0 = "http://www.w3.org/2000/svg";
@@ -1153,6 +1187,7 @@
         hoverLabelsG.remove();
         hoverLabelsG = null;
       }
+      resetChartNote();
       showPayment(currentRow());
     }
 
@@ -1167,6 +1202,7 @@
         princPaidEl.textContent = intrPaidEl.textContent = remBalEl.textContent = paidTotalEl.textContent = remIntrEl.textContent = remTotalEl.textContent = "$0.00";
         chartEl.innerHTML = "";
         currentResult = null;
+        resetChartNote();
         showPayment(null);
         paymentNumEl.value = 0;
         panelsEl.classList.remove('has-recast', 'has-other');
@@ -1232,6 +1268,7 @@
       renderResults(base);
       renderChart(result);
       currentResult = result;
+      resetChartNote();
       showPayment(currentRow());
       chartEl.style.cursor = "pointer";
       // Pointer events: mouse hover, or finger/pen drag on touch screens
