@@ -513,10 +513,11 @@
         <tr><th></th><th id="growthHdr">Month</th><th>Gain</th></tr>
         <tr><th><span class="key" style="background: #2563eb"></span>Investment</th><td class="val" id="investVal"></td><td class="val" id="investGain"></td></tr>
         <tr><th><span class="key" style="background: #059669"></span>Home</th><td class="val" id="homeVal"></td><td class="val" id="homeGain"></td></tr>
+        <tr id="equityRow" title="Home value minus the remaining loan balance. Gain: after interest, i.e. equity minus the down payment and all loan payments so far. Other costs and the rent you save are not counted"><th><span class="key" style="background: repeating-linear-gradient(90deg, #059669 0 4px, transparent 4px 6px)"></span>Equity</th><td class="val" id="equityVal"></td><td class="val" id="equityGain"></td></tr>
       </table>
       </div>
     </div>
-    <svg id="growthChart" role="img" aria-label="Investment and home value by year"></svg>
+    <svg id="growthChart" role="img" aria-label="Investment, home value and home equity by year"></svg>
   </section>
 
   <section class="about">
@@ -530,7 +531,7 @@
     <p>A recast re-amortizes the remaining balance over the original term after a lump-sum payment. The payoff date stays the same and the monthly payment goes down. Tick <em>Recast</em> on a one-off payment to see the new payment.</p>
 
     <h3>Should I pay off my mortgage early or invest?</h3>
-    <p>The investment vs home value section compares a one-time investment at an expected annual yield with your home&rsquo;s value at an expected growth rate over the mortgage term. Put the interest you would save by paying early next to what the same money could earn invested.</p>
+    <p>The investment vs home value section compares a one-time investment at an expected annual yield with your home&rsquo;s value at an expected growth rate over the mortgage term. The equity line is the part of the home you own: its value minus the remaining loan balance. Its gain is what is left after the down payment and all loan payments, interest included. Other costs and the rent you would otherwise pay are not counted. Put the interest you would save by paying early next to what the same money could earn invested.</p>
 
     <h3>Is my data private?</h3>
     <p>Yes. Everything is calculated in your browser. Nothing you enter is sent anywhere, and the page uses no cookies. The main inputs are kept in the page link, so you can bookmark or share a scenario.</p>
@@ -1243,6 +1244,7 @@
 
     // --- Investment vs home value ---
     // Two independent lump sums, each compounded once a year, over the mortgage term.
+    // Equity: the home value minus what is still owed on the loan (with extras, if set).
     const growthEl = document.getElementById('growthChart');
     const growthHdrEl = document.getElementById('growthHdr');
     const growthInputs = ['invest', 'investRate', 'home', 'homeRate'].map((id) => document.getElementById(id));
@@ -1264,6 +1266,12 @@
       const yrs = Math.log(rate > 0 ? 2 : 0.5) / Math.log(1 + rate);
       return `${rate > 0 ? 'doubles' : 'halves'} every ${+yrs.toFixed(1)} years`;
     }
+    const equityRowEl = document.getElementById('equityRow');
+    const equitySeries = {
+      name: 'Equity', color: '#059669', dash: '6 4', key: 'equity',
+      valEl: document.getElementById('equityVal'),
+      gainEl: document.getElementById('equityGain'),
+    };
     const growthRowsEl = growthHdrEl.closest('tbody');
     const dollars = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
     const compact = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 2 });
@@ -1283,7 +1291,27 @@
         sr.dblEl.textContent = doublingNote(rate);
         return { ...sr, value: (m) => start * Math.pow(1 + rate, m / 12), put: () => start, first: start > 0 ? 0 : Infinity, last: months }; // $0: nothing to draw
       });
-      // Each curve only rises or only falls, so its maximum is at one of the ends
+      const home = series.find((sr) => sr.key === 'home');
+      const hasEquity = !!currentResult && home.first === 0;
+      equityRowEl.style.display = hasEquity ? '' : 'none';
+      let low = 0; // below 0 only when more is owed than the home is worth
+      if (hasEquity) {
+        const { schedule, startBalance, payoffMonth } = currentResult;
+        const owedAt = (i) => (i > 0 ? schedule[Math.min(i, schedule.length) - 1].balance : startBalance);
+        const owed = (m) => { // between months (label placement): interpolated
+          const i = Math.floor(m);
+          return m === i ? owedAt(i) : owedAt(i) + (owedAt(i + 1) - owedAt(i)) * (m - i);
+        };
+        const equity = (m) => home.value(m) - owed(m);
+        const intrPaid = [0]; // intrPaid[m]: interest paid through month m
+        for (const p of schedule) intrPaid.push(intrPaid[intrPaid.length - 1] + p.interest);
+        // Money put in: the starting equity plus everything paid on the loan since, principal and interest
+        const put = (m) => home.value(0) - owed(m) + intrPaid[Math.min(m, schedule.length)];
+        series.push({ ...equitySeries, value: equity, put, first: 0, last: payoffMonth });
+        for (let m = 0; m <= months; m++) low = Math.min(low, equity(m));
+        low *= 1.05;
+      }
+      // Investment and home only rise or only fall, so their maximum is at one of the ends; equity is never above the home
       const top = Math.max(...series.flatMap((sr) => [sr.value(0), sr.value(months)])) * 1.05;
       growth = null;
       growthEl.innerHTML = '';
@@ -1295,18 +1323,18 @@
       const margin = 40, width = chartW, height = Math.min(400, chartH);
       const right = width - margin, bottom = height - margin;
       const xOf = (m) => margin + m / months * (right - margin);
-      const yOf = (v) => bottom - v / top * (bottom - margin);
+      const yOf = (v) => bottom - (v - low) / (top - low) * (bottom - margin);
       growthEl.style.height = `${height}px`;
       growthEl.setAttribute('viewBox', `0 0 ${width} ${height}`);
       growthEl.setAttribute('preserveAspectRatio', 'xMinYMid meet');
       const line = (x1, y1, x2, y2, color) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${color}"/>`;
       let svg = '';
       // Y ticks: smallest 1/2/2.5/5 x 10^n step giving at most 8 ticks
-      const mag = Math.pow(10, Math.floor(Math.log10(top / 8)));
-      const yStep = [1, 2, 2.5, 5, 10].map((k) => k * mag).find((st) => top / st <= 8) || 10 * mag;
-      for (let k = 0; k * yStep <= top; k++) {
+      const mag = Math.pow(10, Math.floor(Math.log10((top - low) / 8)));
+      const yStep = [1, 2, 2.5, 5, 10].map((k) => k * mag).find((st) => (top - low) / st <= 8) || 10 * mag;
+      for (let k = Math.ceil(low / yStep) + 0; k * yStep <= top; k++) {  // + 0: no "-0"
         const y = yOf(k * yStep);
-        svg += line(margin, y, right, y, '#e5e7eb') +
+        svg += line(margin, y, right, y, k === 0 && low < 0 ? '#6b7280' : '#e5e7eb') +
           `<text x="${margin - 4}" y="${y + 4}" font-size="11" fill="#6b7280" text-anchor="end">${compact.format(k * yStep)}</text>`;
       }
       const years = Math.floor(months / 12);
@@ -1326,7 +1354,7 @@
       series.filter((sr) => sr.first <= months).forEach((sr) => {
         const pts = Array.from({ length: sr.last - sr.first + 1 }, (_, i) => sr.first + i)
           .map((m) => `${xOf(m).toFixed(1)} ${yOf(sr.value(m)).toFixed(1)}`);
-        svg += `<path d="M ${pts.join(' L ')}" fill="none" stroke="${sr.color}" stroke-width="2" stroke-linejoin="round"/>`;
+        svg += `<path d="M ${pts.join(' L ')}" fill="none" stroke="${sr.color}" stroke-width="2" stroke-linejoin="round"${sr.dash ? ` stroke-dasharray="${sr.dash}"` : ''}/>`;
       });
       growthEl.innerHTML = svg + '<g id="growthMark" pointer-events="none"></g>';
       growth = { months, series, xOf, yOf, margin, right, bottom };
@@ -1344,7 +1372,7 @@
         const gain = v - sr.put(m);
         sr.gainEl.textContent = dollars.format(gain);
         const k = chartW < 600 ? 1 : 0;
-        return { color: sr.color, txt: `${sr.name} ${labelVal[k].format(v)} (${labelGain[k].format(gain)})`, y: yOf(v), shown: m >= sr.first && m <= sr.last };
+        return { color: sr.color, txt: `${sr.name} ${labelVal[k].format(v)}${sr.key === 'equity' ? '' : ` (${labelGain[k].format(gain)})`}`, y: yOf(v), shown: m >= sr.first && !(sr.key === 'equity' && m >= sr.last) }; // once paid off, equity is the home value
       }).filter((mk) => mk.shown);
       // Place each label at the nearest height where no curve runs through it, keeping them in the curves' order
       const textW = (t) => t.length * 14 * 0.56;
@@ -1363,7 +1391,7 @@
         const offsets = [-10, 20];
         for (let d = 10; d <= 120; d += 10) offsets.push(-10 - d, 20 + d);
         mk.ly = offsets.map((d) => mk.y + d).find(clear) ?? Math.min(mk.y - 10, bottom - 6);
-        if (placed.length) placed[0].ly = Math.min(placed[0].ly, mk.ly - 18);
+        for (let i = placed.length - 1, ly = mk.ly; i >= 0; i--) ly = placed[i].ly = Math.min(placed[i].ly, ly - 18);
         placed.push(mk);
       }
       document.getElementById('growthMark').innerHTML =
