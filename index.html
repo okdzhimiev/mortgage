@@ -228,6 +228,44 @@
       background: white;
       width: 9rem;
     }
+    /* Main inputs: price - down payment = loan. Every field is as wide as the $ and % pair */
+    .main-in input[type="number"] {
+      width: 100%;
+    }
+    .main-in td:last-child {
+      width: 12rem;
+    }
+    .main-in .down {
+      display: flex;
+      flex-wrap: wrap; /* narrow phones: the % goes under the $ */
+      align-items: center;
+      gap: 0.3rem;
+    }
+    .main-in .down input {
+      min-width: 0;
+      flex: 1 1 5.5rem;
+      -moz-appearance: textfield;
+      appearance: textfield;
+    }
+    .main-in .down input::-webkit-inner-spin-button {
+      display: none;
+    }
+    .main-in #downPct {
+      flex: 0 0 3.6rem;
+    }
+    .main-in .loan td {
+      border-top: 1px solid #9ca3af;
+    }
+    .main-in .loan label, .main-in .loan input {
+      font-weight: 600;
+    }
+    .main-in .pmi {
+      display: block;
+      color: #dc2626;
+    }
+    .main-in .pmi[hidden] {
+      display: none;
+    }
     input[type="number"]:focus {
       border-color: #3b82f6;
       outline: none;
@@ -368,14 +406,23 @@
   </style>
 </head>
 <body>
-  <h1>Mortgage Calculator <span class="ver">v2026.12.10</span></h1>
+  <h1>Mortgage Calculator <span class="ver">v2026.12.11</span></h1>
   <p class="tagline">See where every payment goes, what extra principal payments and recasts save you, and how paying off early compares with investing.</p>
 
   <div class="panels">
-  <table class="tbl">
+  <table class="tbl main-in">
     <tr><th colspan="2">Inputs</th></tr>
     <tr>
-      <td><label for="loan">Loan Amount ($)</label></td>
+      <td><label for="price" title="Purchase price. Changing it keeps the down payment % and updates the loan">Home Price ($)</label></td>
+      <td><input type="number" inputmode="decimal" id="price" min="0" step="1000" value="125000"></td>
+    </tr>
+    <tr>
+      <td><label for="down" title="Changing it, in $ or %, keeps the home price and updates the loan">Down Payment ($, %)</label>
+        <small class="pmi" id="pmiNote" title="Lenders usually require mortgage insurance (PMI) below 20% down. If you pay it, include it in Other Costs" hidden>Under 20%: PMI likely</small></td>
+      <td><div class="down"><input type="number" inputmode="decimal" id="down" min="0" step="1000" value="25000"><input type="number" inputmode="decimal" id="downPct" aria-label="Down payment, % of home price" min="0" max="100" step="1" value="20"><span>%</span></div></td>
+    </tr>
+    <tr class="loan">
+      <td><label for="loan" title="Home price minus down payment. Changing it keeps the down payment % and updates the price">Loan Amount ($)</label></td>
       <td><input type="number" inputmode="decimal" id="loan" min="0" max="2000000" step="1000" value="100000"></td>
     </tr>
     <tr>
@@ -412,6 +459,7 @@
   </table>
   </div>
   <div class="recast-note rc" id="recastNote"></div>
+  <div class="recast-note" id="homeCost" title="Down payment plus every monthly payment until payoff, with extras and other costs if set"></div>
   </div>
   </div>
 
@@ -452,8 +500,8 @@
           <td><input type="number" id="investRate" min="-99" step="0.1" value="7"> <small class="dbl" id="investDbl"></small></td>
         </tr>
         <tr>
-          <td><label for="home" title="Home price at year 0. Follows the loan amount, taken as 80% of the price, until you enter your own; clear it to follow again">Home Price ($)</label></td>
-          <td><input type="number" inputmode="decimal" id="home" min="0" step="1000" value="500000"></td>
+          <td><label for="home" title="Home price at year 0. Follows the home price in the main inputs until you enter your own; clear it to follow again">Home Price ($)</label></td>
+          <td><input type="number" inputmode="decimal" id="home" min="0" step="1000" value="125000"></td>
         </tr>
         <tr>
           <td><label for="homeRate" title="Compounded once a year">Home Growth (%/yr)</label></td>
@@ -473,7 +521,7 @@
 
   <section class="about">
     <h2>About this mortgage calculator</h2>
-    <p>Enter the loan amount, APR and term to see the monthly payment and how each payment splits between interest and principal over the life of the loan. Set the current payment number to see what you have paid so far and what is left.</p>
+    <p>Enter the home price and down payment, or just the loan amount, with the APR and term to see the monthly payment and how each payment splits between interest and principal over the life of the loan. Set the current payment number to see what you have paid so far and what is left.</p>
 
     <h3>How much do extra principal payments save?</h3>
     <p>Add a recurring monthly extra or one-off lump sums. The calculator shows the interest each payment saves, the total saved, and how many months earlier the loan is paid off.</p>
@@ -490,6 +538,11 @@
 
   <script type="module">
     const loanEl = document.getElementById('loan');
+    const priceEl = document.getElementById('price');
+    const downEl = document.getElementById('down');
+    const downPctEl = document.getElementById('downPct');
+    const pmiNoteEl = document.getElementById('pmiNote');
+    const homeCostEl = document.getElementById('homeCost');
     const aprEl = document.getElementById('apr');
     const termEl = document.getElementById('term');
     const errorEl = document.getElementById('error');
@@ -1116,6 +1169,7 @@
         showPayment(null);
         paymentNumEl.value = 0;
         panelsEl.classList.remove('has-recast', 'has-other');
+        homeCostEl.textContent = '';
         document.querySelectorAll('.ev-saved, .ev-drop, .events tfoot .val').forEach((td) => (td.textContent = ''));
         renderGrowth();
         return;
@@ -1170,6 +1224,9 @@
         if (early > 0) parts.push(`Paid off ${early} months early`);
         recastNoteEl.textContent = parts.join(' · ');
       }
+      const down = Math.max(0, parseFloat(downEl.value) || 0);
+      const allPayments = result.totalPayments + oRc;
+      homeCostEl.textContent = `Total cost of home ${formatter.format(down + allPayments)} = ${formatter.format(down)} down + ${formatter.format(allPayments)} in payments`;
       renderSavings(inputs, base, result);
       renderResults(base);
       renderChart(result);
@@ -1366,16 +1423,69 @@
       const v = params.get(key);
       if (v !== null && v.trim() !== '' && Number.isFinite(Number(v))) el.value = v;
     }
-    // Home price: the loan is taken as 80% of it, unless the user (or the URL) gave a price
+    // Home price - down payment = loan. The down payment % stays put unless it is what's being edited:
+    // a new price updates the loan, a new loan updates the price, a new down payment updates the loan.
+    const num = (el) => Math.max(0, parseFloat(el.value) || 0);
+    const cents = (v) => Math.round(v * 100) / 100;
+    let downPct = 20;
+    // % for a down payment in $: the round value (2 decimals) when it gives the same dollars
+    function pctOf(down, price) {
+      const pct = Math.min(100, down / price * 100);
+      return Math.abs(price * cents(pct) / 100 - down) <= 1 ? cents(pct) : pct;
+    }
+    // Recalculate the fields other than `edited`, the one being typed in
+    function syncLoan(edited) {
+      let price = num(priceEl), down, loan;
+      if (edited === loanEl) {
+        loan = num(loanEl);
+        if (downPct >= 100 && loan > 0) downPct = 20; // there is no price with a loan at 100% down
+        price = loan > 0 ? Math.round(loan / (1 - downPct / 100)) : 0;
+        down = cents(price - loan);
+      } else {
+        if (edited === downPctEl) downPct = Math.min(100, num(downPctEl));
+        if (edited === downEl) {
+          down = Math.min(price, num(downEl));
+          if (price > 0) downPct = pctOf(down, price);
+        } else {
+          down = Math.min(price, Math.round(price * downPct / 100));
+        }
+        loan = cents(price - down);
+      }
+      for (const [el, v] of [[priceEl, price], [downEl, down], [downPctEl, cents(downPct)], [loanEl, loan]]) {
+        if (el !== edited) el.value = v;
+      }
+      pmiNoteEl.hidden = !(loan > 0 && price * 0.2 - down > 1);
+    }
+    // The URL keeps loan and down; price = loan + down. Without down (older links): 20% down.
+    // ?price= works too, with or without down, when there is no loan.
+    const urlNum = (key) => {
+      const v = params.get(key);
+      return v !== null && v.trim() !== '' && Number(v) >= 0 && Number.isFinite(Number(v)) ? Number(v) : null;
+    };
+    const urlLoan = urlNum('loan'), urlPrice = urlNum('price'), urlDown = urlNum('down');
+    if (urlLoan === null && urlPrice !== null) {
+      priceEl.value = urlPrice;
+      if (urlDown !== null) downEl.value = urlDown;
+      syncLoan(urlDown !== null ? downEl : priceEl);
+    } else if (urlLoan !== null && urlDown !== null) {
+      priceEl.value = cents(urlLoan + urlDown);
+      downEl.value = urlDown;
+      syncLoan(downEl);
+    } else {
+      syncLoan(loanEl);
+    }
+    // Home price of the investment comparison: follows the price above, unless the user (or the URL) gave one
     const homeEl = document.getElementById('home');
     let homeCustom = Number.isFinite(parseFloat(params.get('home')));
     function syncHome() {
-      if (!homeCustom) homeEl.value = Math.round((parseFloat(loanEl.value) || 0) / 0.8);
+      if (!homeCustom) homeEl.value = num(priceEl);
     }
     syncHome();
     function syncUrl() {
       const p = new URLSearchParams(location.search);
       for (const [key, el] of urlInputs) p.set(key, el.value);
+      p.set('down', Math.min(num(priceEl), num(downEl)));
+      p.delete('price'); // = loan + down
       for (const [key, el] of urlOptional) {
         if (el === homeEl ? !homeCustom : el.value === el.defaultValue) p.delete(key);
         else p.set(key, el.value);
@@ -1385,7 +1495,13 @@
       const q = p.toString().replace(/(^|&)avg=(?=&|$)/, '$1avg');
       history.replaceState(null, '', `${location.pathname}?${q}${location.hash}`);
     }
-    loanEl.oninput = aprEl.oninput = termEl.oninput = otherEl.oninput = extraMoEl.oninput = () => { syncHome(); syncUrl(); update(); };
+    [priceEl, downEl, downPctEl, loanEl].forEach((el) => {
+      el.oninput = () => { syncLoan(el); syncHome(); syncUrl(); update(); };
+    });
+    // Done typing: tidy up an empty or too large down payment
+    downEl.onchange = () => { downEl.value = Math.min(num(priceEl), num(downEl)); };
+    downPctEl.onchange = () => { downPctEl.value = cents(downPct); };
+    aprEl.oninput = termEl.oninput = otherEl.oninput = extraMoEl.oninput = () => { syncUrl(); update(); };
     paymentNumEl.oninput = update;
     showAvgEl.onchange = () => { syncUrl(); update(); };
     growthInputs.forEach((el) => (el.oninput = () => {

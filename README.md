@@ -8,13 +8,15 @@
 ![Screenshot](screenshot.png)
 
 ## Features
-- **Inputs:** loan amount, APR, term, current payment #, extra principal ($/mo), and other costs ($/mo: escrow, PMI, HOA…).
+- **Inputs:** home price, down payment ($ or %), loan amount, APR, term, current payment #, extra principal ($/mo), and other costs ($/mo: escrow, PMI, HOA…).
+  - **Home price − down payment = loan**, and any of them can be edited. The down payment % stays put unless you change it: a new price updates the loan, a new loan updates the price. A note shows when less than 20% down makes PMI likely.
 - **Results table:**
   - **Month N:** the breakdown for the current payment. It follows the mouse when you hover the chart.
   - **To Date / Remaining:** up to the current payment, and from it to the end.
   - **Total:** the plain loan, without extras.
   - **With Extras:** shown when extras are set.
   - **Other and Total rows:** shown when other costs are set.
+  - **Total cost of home**, below the table: down payment plus all payments until payoff.
 - **Extra principal payments:**
   - **Recurring:** a monthly extra, starting at the current payment #.
   - **One-off:** lump sums after any payment #, each with an optional **recast**. A recast re-amortizes the balance over the remaining original term, which lowers the payment and keeps the payoff date; the row shows by how much the payment drops.
@@ -26,8 +28,8 @@
   - Total interest and principal shown inside their areas.
   - A line marking the current payment.
   - **Hover:** shows interest and principal summed from the current payment to the hover point, and from there to payoff. Small markers show each range.
-- **Investment vs home value:** a one-time investment at a given APY against a home price at a given growth rate, over the mortgage term. Both compound once a year; a note by each rate says how long the value takes to double (or halve). The home price follows the loan amount, taken as 80% of the price, until you enter your own; clear the field to follow again.
-- **Shareable links:** the main inputs are kept in the URL.
+- **Investment vs home value:** a one-time investment at a given APY against a home price at a given growth rate, over the mortgage term. Both compound once a year; a note by each rate says how long the value takes to double (or halve). The home price follows the one in the main inputs until you enter your own; clear the field to follow again.
+- **Shareable links:** the main inputs are kept in the URL. The home price is `loan` + `down`; links without `down` assume 20%. `?price=500000&down=100000` works too.
 - **Average interest curve, Ī** (the **Show Average Interest** checkbox by the chart title, kept in the URL as `&avg`, e.g. https://mortgagestrats.com/?loan=700000&apr=7&avg): a dashed line of (interest + other costs) paid to date divided by the number of payments; hover shows its value.
 
 ## License
