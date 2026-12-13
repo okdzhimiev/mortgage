@@ -376,6 +376,9 @@
       color: #6b7280;
       white-space: nowrap;
     }
+    #refiOut .val { white-space: nowrap; }
+    #refiOut .better { color: #047857; }
+    #refiOut .worse { color: #b91c1c; }
     #growthChart {
       display: block;
       touch-action: pan-y;
@@ -532,6 +535,40 @@
   </div>
 
   <section class="growth">
+    <h3>Current vs Refinance</h3>
+    <div class="panels">
+      <table class="tbl">
+        <tr><th colspan="2">New Loan</th></tr>
+        <tr>
+          <td><label for="refiApr" title="APR of the new loan. Leave empty to skip the comparison">New APR (%)</label></td>
+          <td><input type="number" inputmode="decimal" id="refiApr" min="0" max="20" step="0.001"></td>
+        </tr>
+        <tr>
+          <td><label for="refiTerm" title="Term of the new loan, counted from the refinance">New Term (Years)</label></td>
+          <td><input type="number" inputmode="decimal" id="refiTerm" min="1" max="40" step="1" value="30"></td>
+        </tr>
+        <tr>
+          <td><label for="refiCosts" title="Paid up front, not added to the loan. While empty: 3% of the balance">Closing Costs ($)</label></td>
+          <td><input type="number" inputmode="decimal" id="refiCosts" min="0" step="500"></td>
+        </tr>
+      </table>
+      <div id="refiOut" hidden>
+      <div class="tbl-scroll">
+      <table class="tbl out">
+        <tr><th></th><th>Current Loan</th><th>New Loan</th><th title="New loan compared with the current one. Green: better, red: worse">Difference</th></tr>
+        <tr title="Regular payment, without extra principal or other costs. After the planned recasts, if any"><th>Monthly P+I</th><td class="val"></td><td class="val"></td><td class="val"></td></tr>
+        <tr><th>Paid Off In</th><td class="val"></td><td class="val"></td><td class="val"></td></tr>
+        <tr><th>Interest Left</th><td class="val"></td><td class="val"></td><td class="val"></td></tr>
+        <tr><th>Closing Costs</th><td class="val"></td><td class="val"></td><td class="val"></td></tr>
+        <tr title="Remaining balance + interest + closing costs"><th>Total Left to Pay</th><td class="val"></td><td class="val"></td><td class="val"></td></tr>
+      </table>
+      </div>
+      </div>
+    </div>
+    <div class="recast-note" id="refiNote"></div>
+  </section>
+
+  <section class="growth">
     <h3>Investment vs Home Value</h3>
     <div class="panels">
       <table class="tbl">
@@ -585,8 +622,8 @@
 
     <h3>What is a refinance?</h3>
     <p>Lower or higher monthly payment | New full term | New APR</p>
-    <p>A refinance replaces your mortgage with a new one, usually to get a lower APR or a different term. Unlike a recast, it changes the rate and comes with closing costs, typically a few percent of the loan. Divide those costs by the monthly savings to see how many months it takes to break even. Watch the term: starting a new 30 years lowers the payment, but can cost more interest in total.</p>
-    <p>To try it here, open the calculator in a second tab with your remaining balance as the loan amount and the new APR and term. Then compare its total interest with the remaining interest on your current loan.</p>
+    <p>A refinance replaces your mortgage with a new one, usually to get a lower APR or a different term. Unlike a recast, it changes the rate and comes with closing costs, typically a few percent of the loan. It breaks even once the interest saved covers those costs. Watch the term: starting a new 30 years lowers the payment, but can cost more interest in total.</p>
+    <p>To try it here, set the current payment number and enter the new APR, term and closing costs in the Current vs Refinance section.</p>
 
     <h3>Is my data private?</h3>
     <p>Yes. Everything is calculated in your browser. Nothing you enter is sent anywhere, and the page uses no cookies. The main inputs are kept in the page link, so you can bookmark or share a scenario.</p>
@@ -1291,6 +1328,7 @@
         panelsEl.classList.remove('has-recast', 'has-other');
         homeCostEl.textContent = '';
         document.querySelectorAll('.ev-saved, .ev-drop, .events tfoot .val').forEach((td) => (td.textContent = ''));
+        renderRefi();
         renderGrowth();
         return;
       }
@@ -1359,7 +1397,86 @@
       chartEl.onpointerdown = (e) => { if (e.pointerType !== 'mouse') handleMouseMove(e); };
       chartEl.onpointerleave = (e) => { if (e.pointerType === 'mouse') handleMouseLeave(); };
       chartEl.onpointercancel = handleMouseLeave; // the browser took over to scroll
+      renderRefi();
       renderGrowth(); // shares the main chart's size and term
+    }
+
+    // --- Refinance ---
+    // At the current payment #, the balance moves to a new loan. Extras and recasts
+    // planned after that apply to both loans, so that the two are compared with the same plan.
+    const refiAprEl = document.getElementById('refiApr');
+    const refiTermEl = document.getElementById('refiTerm');
+    const refiCostsEl = document.getElementById('refiCosts');
+    const refiOutEl = document.getElementById('refiOut');
+    const refiNoteEl = document.getElementById('refiNote');
+
+    function renderRefi() {
+      refiOutEl.hidden = true;
+      refiNoteEl.textContent = '';
+      refiCostsEl.placeholder = '';
+      if (!currentResult) return;
+      const inputs = getInputs();
+      const { schedule, startBalance, payoffMonth } = currentResult;
+      const done = Math.max(0, parseInt(paymentNumEl.value) || 0);
+      const balance = done > 0 ? schedule[done - 1].balance : startBalance;
+      if (balance <= 0.005) {
+        refiNoteEl.textContent = 'The loan is already paid off';
+        return;
+      }
+      const defaultCosts = Math.round(balance * 0.03);
+      refiCostsEl.placeholder = defaultCosts;
+      const apr = parseFloat(refiAprEl.value);
+      const refi = Number.isNaN(apr) ? null : calculateMortgage({
+        loanAmount: balance,
+        apr,
+        termYears: parseFloat(refiTermEl.value) || 0,
+        extraMo: inputs.extraMo,
+        extraFrom: 1, // the monthly extra starts at the current payment #
+        events: inputs.events.filter((ev) => ev.after > done).map((ev) => ({ ...ev, after: ev.after - done })),
+      });
+      if (!refi) {
+        refiNoteEl.textContent = Number.isNaN(apr) ? 'Enter a new APR to compare' : 'Enter a valid APR and a term of at least 1 year';
+        return;
+      }
+      const costs = refiCostsEl.value === '' ? defaultCosts : Math.max(0, parseFloat(refiCostsEl.value) || 0);
+      const left = schedule.slice(done);
+      const keepIntr = left.reduce((sum, m) => sum + m.interest, 0);
+      const net = keepIntr - refi.totalInterest - costs; // > 0: refinancing is cheaper
+      const money = (v) => formatter.format(Math.abs(v) < 0.005 ? 0 : v);
+      const change = (v) => (v > 0.005 ? '+' : v < -0.005 ? '−' : '') + money(Math.abs(v));
+      const time = (n) => [[Math.floor(n / 12), 'yr'], [n % 12, 'mo']].filter(([v]) => v).map(([v, u]) => `${v} ${u}`).join(' ') || '0 mo';
+      const timeChange = (n) => (n > 0 ? '+' : n < 0 ? '−' : '') + time(Math.abs(n));
+      const rows = [
+        [schedule[payoffMonth - 1].level, refi.schedule[refi.payoffMonth - 1].level, money, change], // after any recasts still to come
+        [payoffMonth - done, refi.payoffMonth, time, timeChange],
+        [keepIntr, refi.totalInterest, money, change],
+        [0, costs, money, change],
+        [balance + keepIntr, balance + refi.totalInterest + costs, money, change],
+      ];
+      rows.forEach(([keep, next, fmt, fmtChange], k) => {
+        const cells = refiOutEl.querySelectorAll('tr')[k + 1].querySelectorAll('td');
+        cells[0].textContent = fmt(keep);
+        cells[1].textContent = fmt(next);
+        cells[2].textContent = fmtChange(next - keep);
+        // Less is better in every row
+        cells[2].classList.toggle('better', next - keep < -0.005);
+        cells[2].classList.toggle('worse', next - keep > 0.005);
+      });
+      // Break-even: the first month when the interest saved so far covers the closing costs
+      let saved = 0, breakEven = 0;
+      for (let i = 0; i < Math.max(left.length, refi.schedule.length) && !breakEven; i++) {
+        saved += (left[i]?.interest || 0) - (refi.schedule[i]?.interest || 0);
+        if (saved >= costs) breakEven = i + 1;
+      }
+      const parts = [`Refinance ${money(balance)} ${done > 0 ? `after payment #${done}` : 'at the start'}`];
+      if (costs > 0) parts.push(breakEven ? `Interest saved covers the closing costs after ${time(breakEven)}` : 'Interest saved never covers the closing costs');
+      parts.push(Math.abs(net) < 0.005 ? 'Same total cost' : `${net > 0 ? 'Saves' : 'Costs'} ${money(Math.abs(net))} ${net > 0 ? '' : 'more '}if kept until payoff`);
+      const later = inputs.events.filter((ev) => ev.after > done && ev.after < payoffMonth);
+      if (inputs.extraMo > 0 || later.some((ev) => ev.amount > 0)) {
+        parts.push(`Extra payments${later.some((ev) => ev.recast) ? ' and recasts' : ''} count for both loans`);
+      }
+      refiNoteEl.textContent = parts.join(' · ');
+      refiOutEl.hidden = false;
     }
 
     // --- Investment vs home value ---
@@ -1565,7 +1682,8 @@
     // Major inputs <-> URL, e.g. ?loan=806500&apr=6.624&term=30&other_costs=450
     const urlInputs = [['loan', loanEl], ['apr', aprEl], ['term', termEl], ['other_costs', otherEl], ['extra_monthly', extraMoEl]];
     // Optional inputs: only added to the URL once changed from their defaults
-    const urlOptional = ['invest', 'invest_apr', 'home', 'home_growth'].map((key, k) => [key, growthInputs[k]]);
+    const urlOptional = ['invest', 'invest_apr', 'home', 'home_growth'].map((key, k) => [key, growthInputs[k]])
+      .concat([['refi_apr', refiAprEl], ['refi_term', refiTermEl], ['refi_costs', refiCostsEl]]);
     const params = new URLSearchParams(location.search);
     for (const [key, el] of [...urlInputs, ...urlOptional]) {
       const v = params.get(key);
@@ -1654,6 +1772,7 @@
     aprEl.oninput = termEl.oninput = otherEl.oninput = extraMoEl.oninput = () => { syncUrl(); update(); };
     paymentNumEl.oninput = update;
     showAvgEl.onchange = () => { syncUrl(); update(); };
+    [refiAprEl, refiTermEl, refiCostsEl].forEach((el) => (el.oninput = () => { syncUrl(); renderRefi(); }));
     growthInputs.forEach((el) => (el.oninput = () => {
       if (followers.has(el)) followers.get(el).custom = el.value !== '';
       syncUrl();
