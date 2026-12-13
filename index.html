@@ -187,7 +187,7 @@
     .events input.ev-amount {
       width: 7rem;
     }
-    .events button {
+    .events button, #saveCsv {
       font: inherit;
       font-size: 0.85rem;
       color: #374151;
@@ -208,6 +208,22 @@
     .events button:hover {
       border-color: #3b82f6;
       color: #111827;
+    }
+    #saveCsv {
+      margin-left: 1rem;
+      font-weight: normal;
+      white-space: nowrap;
+      color: #1d4ed8;
+      background: #dbeafe;
+      border-color: #93c5fd;
+    }
+    #saveCsv:hover:enabled {
+      background: #bfdbfe;
+      border-color: #3b82f6;
+    }
+    #saveCsv:disabled {
+      opacity: 0.5;
+      cursor: default;
     }
     /* Other / Total rows only show when other costs are entered */
     .panels:not(.has-other) .oth {
@@ -494,7 +510,8 @@
 
   <div id="chart-container">
     <h3 style="color: #374151;">Loan Amortization
-      <label class="opt" title="Loss: interest + other costs, the money that doesn't pay down the loan. At each month: all of it paid from the first payment up to then, divided by the number of payments made"><input type="checkbox" id="showAvg"> Show Average Loss to Date ($/mo)</label></h3>
+      <label class="opt" title="Loss: interest + other costs, the money that doesn't pay down the loan. At each month: all of it paid from the first payment up to then, divided by the number of payments made"><input type="checkbox" id="showAvg"> Show Average Loss to Date ($/mo)</label>
+      <button type="button" id="saveCsv" title="Downloads a file to your device with every payment until payoff: principal, interest, extras, other costs and the balance left. Opens in Excel, Google Sheets, LibreOffice…">Download as CSV</button></h3>
     <div id="chartNote"></div>
     <div class="hint" id="hint"><span class="mouse">Hover to interact</span><span class="touch">Tap to interact</span></div>
     <svg id="chart" viewBox="0 0 800 500" preserveAspectRatio="xMinYMid meet"></svg>
@@ -1224,10 +1241,46 @@
       showPayment(currentRow());
     }
 
+    // One row per payment until payoff, as plain numbers. Row 0: extra principal paid before the first payment
+    const saveCsvEl = document.getElementById('saveCsv');
+    // Recast: "yes" where the payment is re-amortized, so it is lower from the next row on
+    function scheduleCsv({ startExtra, startBalance, payoffMonth, schedule }, { other, events }) {
+      const recastAfter = new Set(events.filter((ev) => ev.recast).map((ev) => ev.after));
+      const toCents = (v) => Math.round(v * 100);
+      const rows = [];
+      let interestToDate = 0;
+      const addRow = (month, principal, interest, extra, oth, balance) => {
+        interestToDate += interest;
+        const [p, i, x, o] = [principal, interest, extra, oth].map(toCents); // the total adds up to the cent
+        const money = (c) => (c / 100).toFixed(2);
+        const recast = recastAfter.has(month) && balance > 1e-6 ? 'yes' : ''; // nothing to recast once paid off
+        rows.push([month, ...[p, i, x].map(money), recast, ...[o, p + i + x + o, toCents(balance), toCents(interestToDate)].map(money)]);
+      };
+      if (startExtra > 0 || recastAfter.has(0)) addRow(0, 0, 0, startExtra, 0, startBalance);
+      if (startBalance > 1e-6) {
+        for (const m of schedule.slice(0, payoffMonth)) {
+          addRow(m.month, m.principal - m.extraMo, m.interest, m.extraMo + m.extra, other, m.balance);
+        }
+      }
+      const header = ['Payment #', 'Principal', 'Interest', 'Extra Principal', 'Recast', 'Other Costs', 'Total Paid', 'Remaining Balance', 'Interest to Date'];
+      return [header, ...rows].map((row) => row.join(',') + '\r\n').join('');
+    }
+    saveCsvEl.onclick = () => {
+      if (!currentResult) return;
+      const inputs = getInputs();
+      const { loanAmount, apr, termYears } = inputs;
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(new Blob([scheduleCsv(currentResult, inputs)], { type: 'text/csv' }));
+      link.download = `mortgage-${loanAmount}-${apr}pct-${termYears}y.csv`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+    };
+
     function update() {
       errorEl.style.display = "none";
       const inputs = getInputs();
       const result = calculateMortgage(inputs);
+      saveCsvEl.disabled = !result;
       if (!result) {
         errorEl.style.display = "block";
         errorEl.textContent = "Invalid inputs (loan > $0, APR ≥ 0%, term ≥ 1 year)";
