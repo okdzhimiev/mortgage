@@ -377,7 +377,7 @@
       white-space: nowrap;
     }
     #refiOut .val { white-space: nowrap; }
-    #refiOut .better { color: #047857; }
+    #refiOut .better, .events .better { color: #047857; }
     #refiOut .worse { color: #b91c1c; }
     #growthChart {
       display: block;
@@ -540,6 +540,10 @@
       <table class="tbl">
         <tr><th colspan="2">New Loan</th></tr>
         <tr>
+          <td><label for="refiAfter" title="The payment # of the current loan after which it is refinanced. While empty: the current payment # or the last extra payment, whichever is later. Extra payments after the same # are made first">Refinance After #</label></td>
+          <td><input type="number" inputmode="numeric" id="refiAfter" min="0" step="1"></td>
+        </tr>
+        <tr>
           <td><label for="refiApr" title="APR of the new loan. Leave empty to skip the comparison">New APR (%)</label></td>
           <td><input type="number" inputmode="decimal" id="refiApr" min="0" max="20" step="0.001"></td>
         </tr>
@@ -623,7 +627,7 @@
     <h3>What is a refinance?</h3>
     <p>Lower or higher monthly payment | New full term | New APR</p>
     <p>A refinance replaces your mortgage with a new one, usually to get a lower APR or a different term. Unlike a recast, it changes the rate and comes with closing costs, typically a few percent of the loan. It breaks even once the interest saved covers those costs. Watch the term: starting a new 30 years lowers the payment, but can cost more interest in total.</p>
-    <p>To try it here, set the current payment number and enter the new APR, term and closing costs in the Current vs Refinance section.</p>
+    <p>To try it here, enter the new APR, term and closing costs in the Current vs Refinance section. The refinance comes after the current payment and any extra payments you added, unless you pick another payment number.</p>
 
     <h3>Is my data private?</h3>
     <p>Yes. Everything is calculated in your browser. Nothing you enter is sent anywhere, and the page uses no cookies. The main inputs are kept in the page link, so you can bookmark or share a scenario.</p>
@@ -774,6 +778,7 @@
         const [amountTd, savedTd] = tr.querySelectorAll('.val');
         amountTd.textContent = money(flows.reduce((sum, f) => sum + f.amount, 0));
         savedTd.textContent = money(saved);
+        savedTd.classList.toggle('better', saved > 0.005);
       };
 
       // What each one-off actually paid: less than entered when the balance ran out
@@ -785,8 +790,9 @@
         return { month: ev.after, amount };
       });
       const fillRow = (ev, saved) => {
-        const k = events.indexOf(ev), tr = eventRowsEl.children[k];
-        tr.querySelector('.ev-saved').textContent = money(saved);
+        const savedTd = eventRowsEl.children[events.indexOf(ev)].querySelector('.ev-saved');
+        savedTd.textContent = money(saved);
+        savedTd.classList.toggle('better', saved > 0.005);
       };
 
       // A later extra never changes the interest saved by an earlier one: each gets what it saves on top of those
@@ -814,8 +820,9 @@
         // Recast: how much lower the regular payment is from the next month on (nothing to lower once paid off)
         const before = prev.schedule[ev.after];
         const drop = before && before.payment > 0.005 ? before.level - next.schedule[ev.after].level : 0;
-        eventRowsEl.children[events.indexOf(ev)].querySelector('.ev-drop').textContent =
-          drop > 0.005 ? `−${formatter.format(drop)}/mo` : ev.recast ? '$0/mo' : '';
+        const dropEl = eventRowsEl.children[events.indexOf(ev)].querySelector('.ev-drop');
+        dropEl.textContent = drop > 0.005 ? `−${formatter.format(drop)}/mo` : ev.recast ? '$0/mo' : '';
+        dropEl.classList.toggle('better', drop > 0.005);
         prev = next;
       }
       const all = [...monthly, ...oneOffs].sort((a, b) => a.month - b.month);
@@ -1402,8 +1409,9 @@
     }
 
     // --- Refinance ---
-    // At the current payment #, the balance moves to a new loan. Extras and recasts
-    // planned after that apply to both loans, so that the two are compared with the same plan.
+    // After payment # `done`, what is left of the current loan moves to a new one. Extras and recasts up to then are
+    // made on the current loan; any later ones apply to both loans, so that the two are compared with the same plan.
+    const refiAfterEl = document.getElementById('refiAfter');
     const refiAprEl = document.getElementById('refiApr');
     const refiTermEl = document.getElementById('refiTerm');
     const refiCostsEl = document.getElementById('refiCosts');
@@ -1413,14 +1421,19 @@
     function renderRefi() {
       refiOutEl.hidden = true;
       refiNoteEl.textContent = '';
-      refiCostsEl.placeholder = '';
+      refiAfterEl.placeholder = refiCostsEl.placeholder = '';
       if (!currentResult) return;
       const inputs = getInputs();
       const { schedule, startBalance, payoffMonth } = currentResult;
-      const done = Math.max(0, parseInt(paymentNumEl.value) || 0);
+      const now = Math.max(0, parseInt(paymentNumEl.value) || 0);
+      const lastExtra = Math.max(0, ...inputs.events.filter((ev) => (ev.amount > 0 || ev.recast) && ev.after < payoffMonth).map((ev) => ev.after));
+      const defaultAfter = Math.max(now, lastExtra);
+      refiAfterEl.placeholder = defaultAfter;
+      const after = parseInt(refiAfterEl.value);
+      const done = Math.min(schedule.length, Number.isNaN(after) ? defaultAfter : Math.max(now, after)); // not in the past
       const balance = done > 0 ? schedule[done - 1].balance : startBalance;
       if (balance <= 0.005) {
-        refiNoteEl.textContent = 'The loan is already paid off';
+        refiNoteEl.textContent = done > now ? `The loan is already paid off after payment #${done}` : 'The loan is already paid off';
         return;
       }
       const defaultCosts = Math.round(balance * 0.03);
@@ -1431,7 +1444,7 @@
         apr,
         termYears: parseFloat(refiTermEl.value) || 0,
         extraMo: inputs.extraMo,
-        extraFrom: 1, // the monthly extra starts at the current payment #
+        extraFrom: 1, // the monthly extra starts at the current payment #, never later than the refinance
         events: inputs.events.filter((ev) => ev.after > done).map((ev) => ({ ...ev, after: ev.after - done })),
       });
       if (!refi) {
@@ -1473,7 +1486,7 @@
       parts.push(Math.abs(net) < 0.005 ? 'Same total cost' : `${net > 0 ? 'Saves' : 'Costs'} ${money(Math.abs(net))} ${net > 0 ? '' : 'more '}if kept until payoff`);
       const later = inputs.events.filter((ev) => ev.after > done && ev.after < payoffMonth);
       if (inputs.extraMo > 0 || later.some((ev) => ev.amount > 0)) {
-        parts.push(`Extra payments${later.some((ev) => ev.recast) ? ' and recasts' : ''} count for both loans`);
+        parts.push(`${inputs.extraMo > 0 ? 'Extra' : 'Later extra'} payments${later.some((ev) => ev.recast) ? ' and recasts' : ''} count for both loans`);
       }
       refiNoteEl.textContent = parts.join(' · ');
       refiOutEl.hidden = false;
@@ -1683,7 +1696,7 @@
     const urlInputs = [['loan', loanEl], ['apr', aprEl], ['term', termEl], ['other_costs', otherEl], ['extra_monthly', extraMoEl]];
     // Optional inputs: only added to the URL once changed from their defaults
     const urlOptional = ['invest', 'invest_apr', 'home', 'home_growth'].map((key, k) => [key, growthInputs[k]])
-      .concat([['refi_apr', refiAprEl], ['refi_term', refiTermEl], ['refi_costs', refiCostsEl]]);
+      .concat([['refi_after', refiAfterEl], ['refi_apr', refiAprEl], ['refi_term', refiTermEl], ['refi_costs', refiCostsEl]]);
     const params = new URLSearchParams(location.search);
     for (const [key, el] of [...urlInputs, ...urlOptional]) {
       const v = params.get(key);
@@ -1772,7 +1785,7 @@
     aprEl.oninput = termEl.oninput = otherEl.oninput = extraMoEl.oninput = () => { syncUrl(); update(); };
     paymentNumEl.oninput = update;
     showAvgEl.onchange = () => { syncUrl(); update(); };
-    [refiAprEl, refiTermEl, refiCostsEl].forEach((el) => (el.oninput = () => { syncUrl(); renderRefi(); }));
+    [refiAfterEl, refiAprEl, refiTermEl, refiCostsEl].forEach((el) => (el.oninput = () => { syncUrl(); renderRefi(); }));
     growthInputs.forEach((el) => (el.oninput = () => {
       if (followers.has(el)) followers.get(el).custom = el.value !== '';
       syncUrl();
