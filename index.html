@@ -229,6 +229,21 @@
     .split b.intr {
       color: #b91c1c;
     }
+    .split:empty {
+      display: none;
+    }
+    .now {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      margin-top: 0.6rem;
+    }
+    .extras .tbl-scroll {
+      margin-top: 0.6rem;
+    }
+    .now input[type="number"] {
+      width: 6rem;
+    }
     .ratio {
       height: 6px;
       margin-top: 0.25rem;
@@ -278,7 +293,7 @@
       text-align: left;
     }
     .events input.ev-after {
-      width: 4.5rem;
+      width: 3.75rem;
     }
     .events input.ev-amount {
       width: 7rem;
@@ -564,6 +579,37 @@
       .tbl th, .tbl td {
         padding: 0.25rem 0.45rem;
       }
+      /* One-off payments: narrow enough to keep the remove button on screen */
+      .events tr > * {
+        padding: 0.25rem 0.2rem;
+      }
+      .events th {
+        white-space: normal;
+      }
+      .events input.ev-after {
+        width: 3.25rem;
+      }
+      .events input.ev-amount {
+        width: 5rem;
+      }
+      .events input[type="number"] {
+        -moz-appearance: textfield;
+        appearance: textfield;
+      }
+      .events input::-webkit-inner-spin-button {
+        display: none;
+      }
+      .events td.val {
+        font-size: 0.8rem;
+      }
+      .events .ev-drop:not(:empty) {
+        display: block;
+        margin-left: 0;
+        font-size: 0.75rem;
+      }
+      .events button.ev-del {
+        padding: 0.1rem 0.3rem;
+      }
       .main-in {
         width: 100%;
       }
@@ -629,10 +675,6 @@
       <td><label for="extraMo" title="Added to principal with every payment, starting at the current payment #">Extra Principal ($/mo)</label></td>
       <td><input type="number" inputmode="decimal" id="extraMo" min="0" step="50" value="0"></td>
     </tr>
-    <tr class="more" hidden>
-      <td><label for="paymentNum">Current Payment #</label></td>
-      <td><input type="number" inputmode="decimal" id="paymentNum" min="0" value="0" step="1"></td>
-    </tr>
   </table>
 
   <div class="results">
@@ -642,7 +684,6 @@
     <div title="Every payment until payoff, with extras and other costs if set. For a home, plus the down payment"><dt id="costLbl">Total cost</dt><dd id="statCost"></dd><dd class="sub" id="statCostSub"></dd></div>
     <div><dt>Paid off in</dt><dd id="statTime"></dd><dd class="sub better" id="statTimeSub"></dd></div>
   </dl>
-  <p class="split" id="splitNow"></p>
   </div>
   </div>
 
@@ -664,6 +705,9 @@
 
   <section class="extras">
   <h3>One-Off Extra Payments <button type="button" id="addEvent">+ Add</button></h3>
+  <div class="now"><label for="paymentNum" title="Payments made so far. Moves to the latest one-off payment when you add or change one; type a number to set it yourself. The monthly extra starts at the number you typed">Current Payment #</label>
+    <input type="number" inputmode="numeric" id="paymentNum" min="0" value="0" step="1"></div>
+  <p class="split" id="splitNow"></p>
   <div class="tbl-scroll">
   <table class="tbl events" id="eventsTbl" hidden>
     <thead>
@@ -850,12 +894,16 @@
         events: events,
         other: Math.max(0, parseFloat(otherEl.value) || 0),
         extraMo: Math.max(0, parseFloat(extraMoEl.value) || 0),
-        extraFrom: Math.max(1, parseInt(paymentNumEl.value) || 0)
+        extraFrom: Math.max(1, typedPayment)
       };
     }
 
     // Extra payments: { after: payment #, amount: $, recast: bool }
     let events = [];
+    // The current payment # moves to the latest one-off payment when one is added, edited or removed, until a number
+    // is typed in. The monthly extra and the refinance go by the typed number: planning a later lump sum doesn't delay them
+    let typedPayment = 0;
+    let followEvents = true;
 
     function renderEventRows() {
       eventRowsEl.innerHTML = '';
@@ -868,10 +916,10 @@
           `<td class="mort"><input type="checkbox" class="ev-recast"${ev.recast ? ' checked' : ''}><span class="ev-drop" title="Change in the monthly payment"></span></td>` +
           `<td class="val ev-saved"></td>` +
           `<td><button type="button" class="ev-del" title="Remove">✕</button></td>`;
-        tr.querySelector('.ev-after').oninput = (e) => { ev.after = Math.max(0, parseInt(e.target.value) || 0); update(); };
+        tr.querySelector('.ev-after').oninput = (e) => { ev.after = Math.max(0, parseInt(e.target.value) || 0); followEvents = true; update(); };
         tr.querySelector('.ev-amount').oninput = (e) => { ev.amount = Math.max(0, parseFloat(e.target.value) || 0); update(); };
         tr.querySelector('.ev-recast').onchange = (e) => { ev.recast = e.target.checked; update(); };
-        tr.querySelector('.ev-del').onclick = () => { events.splice(k, 1); renderEventRows(); update(); };
+        tr.querySelector('.ev-del').onclick = () => { events.splice(k, 1); followEvents = true; renderEventRows(); update(); };
         eventRowsEl.appendChild(tr);
       });
     }
@@ -1497,7 +1545,6 @@
         currentResult = null;
         resetChartNote();
         showPayment(null);
-        paymentNumEl.value = 0;
         splitEls.Now.textContent = '';
         otherCost = 0;
         Object.values(statEls).forEach((el) => (el.textContent = ''));
@@ -1509,6 +1556,7 @@
       }
       const numPayments = result.schedule.length;
       paymentNumEl.max = numPayments;
+      if (followEvents) paymentNumEl.value = Math.max(typedPayment, ...events.map((ev) => ev.after));
       let currentPayment = Math.max(0, parseInt(paymentNumEl.value) || 0);
       if (currentPayment > numPayments) {
         currentPayment = numPayments;
@@ -1568,7 +1616,7 @@
     }
 
     // --- More options ---
-    // Other costs, extra principal and current payment # are folded away; while folded, the button names the ones in use
+    // Other costs and extra principal are folded away; while folded, the button names the ones in use
     const moreBtnEl = document.getElementById('moreBtn');
     function renderMore(open = moreBtnEl.getAttribute('aria-expanded') === 'true') {
       moreBtnEl.setAttribute('aria-expanded', open);
@@ -1576,7 +1624,6 @@
       const used = [];
       if (num(otherEl) > 0) used.push(`${formatter.format(num(otherEl))}/mo other costs`);
       if (num(extraMoEl) > 0) used.push(`${formatter.format(num(extraMoEl))}/mo extra`);
-      if (num(paymentNumEl) > 0) used.push(`payment #${num(paymentNumEl)}`);
       moreBtnEl.textContent = 'More options' + (!open && used.length ? `: ${used.join(', ')}` : '');
     }
     moreBtnEl.onclick = () => renderMore(moreBtnEl.getAttribute('aria-expanded') !== 'true');
@@ -1598,7 +1645,7 @@
       if (!currentResult) return;
       const inputs = getInputs();
       const { schedule, startBalance, payoffMonth } = currentResult;
-      const now = Math.max(0, parseInt(paymentNumEl.value) || 0);
+      const now = typedPayment;
       const lastExtra = Math.max(0, ...inputs.events.filter((ev) => (ev.amount > 0 || ev.recast) && ev.after < payoffMonth).map((ev) => ev.after));
       const defaultAfter = Math.max(now, lastExtra);
       refiAfterEl.placeholder = defaultAfter;
@@ -1892,12 +1939,14 @@
       });
     }
     modeEls.forEach((el) => (el.onchange = () => {
-      savedModes[loanMode] = { values: modeFields.map((f) => f.value), events, downPct };
+      savedModes[loanMode] = { values: modeFields.map((f) => f.value), events, downPct, typedPayment, followEvents };
       setMode(el.value === 'loan');
       const was = savedModes[loanMode];
       if (was) modeFields.forEach((f, k) => (f.value = was.values[k]));
       events = was ? was.events : [];
       downPct = was ? was.downPct : 20;
+      typedPayment = was ? was.typedPayment : 0;
+      followEvents = was ? was.followEvents : true;
       pmiNoteEl.hidden = !(num(loanEl) > 0 && num(priceEl) * 0.2 - num(downEl) > 1);
       syncGrowth();
       syncUrl();
@@ -1994,7 +2043,11 @@
     downEl.onchange = () => { downEl.value = downPaid(); };
     downPctEl.onchange = () => { downPctEl.value = cents(downPct); };
     aprEl.oninput = termEl.oninput = otherEl.oninput = extraMoEl.oninput = () => { syncUrl(); update(); };
-    paymentNumEl.oninput = update;
+    paymentNumEl.oninput = () => {
+      typedPayment = Math.max(0, parseInt(paymentNumEl.value) || 0);
+      followEvents = false;
+      update();
+    };
     showAvgEl.onchange = () => { syncUrl(); update(); };
     [refiAfterEl, refiAprEl, refiTermEl, refiCostsEl].forEach((el) => (el.oninput = () => { syncUrl(); renderRefi(); }));
     growthInputs.forEach((el) => (el.oninput = () => {
@@ -2007,6 +2060,7 @@
       // First entry starts at the current payment, each next one a month after the entry above it
       const after = events.length ? events[events.length - 1].after + 1 : Math.max(0, parseInt(paymentNumEl.value) || 0);
       events.push({ after, amount: 10000, recast: false });
+      followEvents = true;
       renderEventRows();
       update();
     };

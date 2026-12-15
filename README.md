@@ -10,13 +10,13 @@
 ## Features
 - **Mortgage / Loan** switch: *Loan* is for a car, personal or any other loan with fixed monthly payments. It leaves out the home price, down payment, recasts and the investment vs home value section. Each side keeps its own numbers while the page is open; the link has `type=loan` for a loan, e.g. https://mortgagestrats.com/?type=loan&loan=45000&apr=7&term=6
 - **Key numbers** at the top: monthly payment, total interest, total cost and time to payoff, with what the extras save. With a recast, the monthly payment is the one after it. The total cost is every payment until payoff, with extras and other costs, plus the down payment for a home.
-- **Inputs:** home price, down payment ($ or %), loan amount, APR, term, and under **More options**: other costs ($/mo: escrow, PMI, HOA…), extra principal ($/mo) and current payment #.
+- **Inputs:** home price, down payment ($ or %), loan amount, APR, term, and under **More options**: other costs ($/mo: escrow, PMI, HOA…) and extra principal ($/mo). The current payment # is at the top of the one-off extra payments: it moves to the latest one when you add, change or remove one, or you can type it in.
   - **Home price − down payment = loan**, and any of them can be edited. The down payment % stays put unless you change it: a new price updates the loan, a new loan updates the price. A note shows when less than 20% down makes PMI likely.
 - **Interest vs principal**, in words and as a red/green bar, extras included:
   - **This payment:** how the current payment splits. It follows the mouse when you hover the chart.
-  - **Paid so far / left:** shown when a current payment # is set.
+  - **Paid so far / left:** shown below the current payment # when it is set.
 - **Extra principal payments:**
-  - **Recurring:** a monthly extra, starting at the current payment #.
+  - **Recurring:** a monthly extra, starting at the current payment # you typed in (from the first payment otherwise).
   - **One-off:** lump sums after any payment #, each with an optional **recast**. A recast re-amortizes the balance over the remaining original term, which lowers the payment and keeps the payoff date; the row shows by how much the payment drops.
   - **Interest saved**, for each extra payment and for all together. Each payment counts what it saves on top of the ones before it (the monthly extra comes first), so a later payment never changes the interest saved by an earlier one. A later recast does: it turns the savings so far into lower payments.
 - **Loan amortization:**
