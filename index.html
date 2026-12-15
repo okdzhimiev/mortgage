@@ -543,8 +543,9 @@
       vertical-align: middle;
     }
     .growth .dbl {
+      display: block;
+      line-height: 1.3;
       color: #6b7280;
-      white-space: nowrap;
     }
     .growth .panels > * + * {
       margin-top: 0.75rem;
@@ -605,16 +606,21 @@
       .tbl th, .tbl td {
         padding: 0.25rem 0.45rem;
       }
-      .growth input[type="number"] {
-        width: min(9rem, 36vw);
-      }
-      .growth .dbl {
-        white-space: normal;
-      }
-      /* Refinance: four columns side by side; if they still don't fit, row names stay pinned on the left */
-      #refiOut table {
+      /* Refinance and investment: as wide as the page, fields lined up with the main ones */
+      .growth .tbl {
         width: 100%;
       }
+      .growth td:last-child:not(.val) {
+        width: 12rem;
+        padding-right: 0;
+      }
+      .growth input[type="number"] {
+        width: 100%;
+      }
+      .growth .out tr > :last-child {
+        padding-right: 0;
+      }
+      /* Refinance: four columns side by side; if they still don't fit, row names stay pinned on the left */
       #refiOut th, #refiOut td {
         padding: 0.3rem 0 0.3rem 0.35rem;
         font-size: clamp(0.75rem, 3.5vw, 0.8rem);
@@ -823,16 +829,18 @@
           <td><input type="number" inputmode="decimal" id="invest" min="0" step="1000" value="25000"></td>
         </tr>
         <tr>
-          <td><label for="investRate" title="Annual percentage yield: what the investment grows by each year">Investment APY (%)</label></td>
-          <td><input type="number" id="investRate" min="-99" step="0.1" value="7"> <small class="dbl" id="investDbl"></small></td>
+          <td><label for="investRate" title="Annual percentage yield: what the investment grows by each year">Investment APY (%)</label>
+            <small class="dbl" id="investDbl"></small></td>
+          <td><input type="number" id="investRate" min="-99" step="0.1" value="7"></td>
         </tr>
         <tr>
           <td><label for="home" title="Home price at year 0. Follows the home price in the main inputs until you enter your own; clear it to follow again">Home Price ($)</label></td>
           <td><input type="number" inputmode="decimal" id="home" min="0" step="1000" value="125000"></td>
         </tr>
         <tr>
-          <td><label for="homeRate" title="Compounded once a year">Home Growth (%/yr)</label></td>
-          <td><input type="number" id="homeRate" min="-99" step="0.1" value="4"> <small class="dbl" id="homeDbl"></small></td>
+          <td><label for="homeRate" title="Compounded once a year">Home Growth (%/yr)</label>
+            <small class="dbl" id="homeDbl"></small></td>
+          <td><input type="number" id="homeRate" min="-99" step="0.1" value="4"></td>
         </tr>
       </table>
       <div class="tbl-scroll">
@@ -1787,7 +1795,7 @@
       if (rate === 0) return 'stays flat';
       if (rate <= -1) return 'all gone in a year';
       const yrs = Math.log(rate > 0 ? 2 : 0.5) / Math.log(1 + rate);
-      return `${rate > 0 ? 'doubles' : 'halves'} every ${+yrs.toFixed(1)} years`;
+      return `${rate > 0 ? 'doubles' : 'halves'} every ${+yrs.toFixed(1)} yr`;
     }
     const equityRowEl = document.getElementById('equityRow');
     const equitySeries = {
@@ -1798,12 +1806,9 @@
     const growthRowsEl = growthHdrEl.closest('tbody');
     const dollars = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
     const compact = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 2 });
-    // Chart labels: whole dollars, or 3 digits ($762K) on narrow charts so they fit
-    const labelFmt = (opts) => [
-      new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0, ...opts }),
-      new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', notation: 'compact', maximumSignificantDigits: 3, ...opts }),
-    ];
-    const labelVal = labelFmt({}), labelGain = labelFmt({ signDisplay: 'exceptZero' });
+    // Chart labels: whole dollars with the gain, or just 3 digits ($762K) on narrow charts so they fit
+    const dollarsGain = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0, signDisplay: 'exceptZero' });
+    const short = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', notation: 'compact', maximumSignificantDigits: 3 });
     let growth = null; // { months, series, xOf, yOf, ... } of the drawn chart
 
     function renderGrowth() {
@@ -1894,8 +1899,8 @@
         sr.valEl.textContent = dollars.format(v);
         const gain = v - sr.put(m);
         sr.gainEl.textContent = dollars.format(gain);
-        const k = chartW < 600 ? 1 : 0;
-        return { color: sr.color, txt: `${sr.name} ${labelVal[k].format(v)}${sr.key === 'equity' ? '' : ` (${labelGain[k].format(gain)})`}`, y: yOf(v), shown: m >= sr.first && !(sr.key === 'equity' && m >= sr.last) }; // once paid off, equity is the home value
+        const narrow = chartW < 600; // no gain either: it's in the table
+        return { color: sr.color, txt: `${sr.name} ${(narrow ? short : dollars).format(v)}${narrow || sr.key === 'equity' ? '' : ` (${dollarsGain.format(gain)})`}`, y: yOf(v), shown: m >= sr.first && !(sr.key === 'equity' && m >= sr.last) }; // once paid off, equity is the home value
       }).filter((mk) => mk.shown);
       // Place each label at the nearest height where no curve runs through it, keeping them in the curves' order
       const textW = (t) => t.length * 14 * 0.56;
