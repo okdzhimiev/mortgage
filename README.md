@@ -9,16 +9,12 @@
 
 ## Features
 - **Mortgage / Loan** switch: *Loan* is for a car, personal or any other loan with fixed monthly payments. It leaves out the home price, down payment, recasts and the investment vs home value section. Each side keeps its own numbers while the page is open; the link has `type=loan` for a loan, e.g. https://mortgagestrats.com/?type=loan&loan=45000&apr=7&term=6
-- **Key numbers** at the top: monthly payment, total interest and time to payoff, with what the extras save. With a recast, the monthly payment is the one after it.
+- **Key numbers** at the top: monthly payment, total interest, total cost and time to payoff, with what the extras save. With a recast, the monthly payment is the one after it. The total cost is every payment until payoff, with extras and other costs, plus the down payment for a home.
 - **Inputs:** home price, down payment ($ or %), loan amount, APR, term, and under **More options**: other costs ($/mo: escrow, PMI, HOA…), extra principal ($/mo) and current payment #.
   - **Home price − down payment = loan**, and any of them can be edited. The down payment % stays put unless you change it: a new price updates the loan, a new loan updates the price. A note shows when less than 20% down makes PMI likely.
-- **Results table:**
-  - **Month N:** the breakdown for the current payment. It follows the mouse when you hover the chart.
-  - **To Date / Remaining:** shown when a current payment # is set: up to the current payment, and from it to the end.
-  - **Total:** the plain loan, without extras.
-  - **With Extras:** shown when extras are set.
-  - **Other and Total rows:** shown when other costs are set.
-  - **Total cost of home**, below the table: down payment plus all payments until payoff.
+- **Interest vs principal**, in words and as a red/green bar, extras included:
+  - **This payment:** how the current payment splits. It follows the mouse when you hover the chart.
+  - **Paid so far / left:** shown when a current payment # is set.
 - **Extra principal payments:**
   - **Recurring:** a monthly extra, starting at the current payment #.
   - **One-off:** lump sums after any payment #, each with an optional **recast**. A recast re-amortizes the balance over the remaining original term, which lowers the payment and keeps the payoff date; the row shows by how much the payment drops.
@@ -31,7 +27,7 @@
   - **Hover:** reads as "pay this, save that": paying the principal of the payments up to the hovered month early (green) saves interest (red) and ends the loan sooner. Lump sums and recasts still to come are taken into account.
   - The numbers are the extra to pay and the interest it saves, on the left, and the principal and interest still left after that, on the right. Small markers show each range.
 - **Download CSV**, by the chart title: downloads a spreadsheet file with every payment until payoff: principal, interest, extra principal, recast (yes or blank), other costs, total paid, remaining balance and interest to date. Extras and recasts are included; an extra paid before the first payment is row 0.
-- **Current vs refinance** (click to open): compares keeping the loan with moving its balance to a new one after a given payment # (while empty: the current payment # or the last extra payment, whichever is later), given its APR, term and closing costs (paid up front; 3% of the balance while empty, nothing for other loans): monthly payment, time to payoff, interest left, total left to pay, and when the interest saved covers the closing costs. Extra payments and recasts up to the refinance are made on the current loan, any later ones count for both loans; the monthly payments shown are the ones after the recasts. The main table, chart and CSV keep showing the current loan. Optional URL parameters: `refi_after`, `refi_apr`, `refi_term`, `refi_costs`.
+- **Current vs refinance** (click to open): compares keeping the loan with moving its balance to a new one after a given payment # (while empty: the current payment # or the last extra payment, whichever is later), given its APR, term and closing costs (paid up front; 3% of the balance while empty, nothing for other loans): monthly payment, time to payoff, interest left, total left to pay, and when the interest saved covers the closing costs. Extra payments and recasts up to the refinance are made on the current loan, any later ones count for both loans; the monthly payments shown are the ones after the recasts. The key numbers, chart and CSV keep showing the current loan. Optional URL parameters: `refi_after`, `refi_apr`, `refi_term`, `refi_costs`.
 - **Investment vs home value** (click to open): a one-time investment at a given APY against a home price at a given growth rate, over the mortgage term. Both compound once a year; a note by each rate says how long the value takes to double (or halve). The money invested follows the down payment, and the home price follows the one in the main inputs, until you enter your own; clear a field to follow again. A dashed **equity** line shows the home value minus the remaining loan balance, extra payments included. Its gain is after interest: equity minus the down payment and all loan payments so far. Other costs and saved rent are not counted.
 - **Shareable links:** the main inputs are kept in the URL. The home price is `loan` + `down`; links without `down` assume 20%. `?price=500000&down=100000` works too.
 - **Average loss to date** (the **Average loss to date** checkbox by the chart title, kept in the URL as `&avg`, e.g. https://mortgagestrats.com/?loan=700000&apr=7&avg): a dashed line showing, at each month, the loss so far (interest + other costs, the money that doesn't pay down the loan) divided by the number of payments made; hover shows its value.
