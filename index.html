@@ -214,6 +214,13 @@
       color: #111827;
       white-space: nowrap;
     }
+    /* Result tables (refinance, investment): thin lines between the rows, nothing else */
+    .out tr:not(:first-child) > * {
+      border-top: 1px solid #e5e7eb;
+    }
+    .out tr:first-child th {
+      text-align: right;
+    }
     /* Interest vs principal, in words and as a bar */
     .split {
       max-width: 36rem;
@@ -539,6 +546,9 @@
       color: #6b7280;
       white-space: nowrap;
     }
+    .growth .panels > * + * {
+      margin-top: 0.75rem;
+    }
     #refiOut .val { white-space: nowrap; }
     #refiOut .better, .events .better { color: #047857; }
     #refiOut .worse { color: #b91c1c; }
@@ -594,6 +604,29 @@
       }
       .tbl th, .tbl td {
         padding: 0.25rem 0.45rem;
+      }
+      .growth input[type="number"] {
+        width: min(9rem, 36vw);
+      }
+      .growth .dbl {
+        white-space: normal;
+      }
+      /* Refinance: four columns side by side; if they still don't fit, row names stay pinned on the left */
+      #refiOut table {
+        width: 100%;
+      }
+      #refiOut th, #refiOut td {
+        padding: 0.3rem 0 0.3rem 0.35rem;
+        font-size: clamp(0.75rem, 3.5vw, 0.8rem);
+      }
+      #refiOut th {
+        white-space: normal;
+      }
+      #refiOut th:first-child {
+        position: sticky;
+        left: 0;
+        padding-left: 0;
+        background: #fafafa;
       }
       /* One-off payments: narrow enough to keep the remove button on screen */
       .events tr > * {
