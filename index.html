@@ -485,8 +485,21 @@
         margin: 0;
         padding: 0.75rem 0.75rem 1.5rem;
       }
+      /* Title and switch share one line, down to 320px wide */
+      header {
+        flex-wrap: nowrap;
+        gap: 0.5rem;
+      }
       h1 {
-        font-size: 1.5rem;
+        font-size: clamp(0.9rem, 7.2vw - 8px, 1.5rem);
+        white-space: nowrap;
+      }
+      .mode {
+        flex-shrink: 0;
+      }
+      .mode span {
+        padding: 0.25rem 0.5rem;
+        font-size: 0.8rem;
       }
       input[type="number"] {
         font-size: 16px; /* below 16px iOS Safari zooms in on focus */
