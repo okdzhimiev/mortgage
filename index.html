@@ -788,11 +788,11 @@
     <div class="panels">
       <table class="tbl">
         <tr>
-          <td><label for="refiAfter" title="The payment # of the current loan after which it is refinanced. While empty: the current payment # or the last extra payment, whichever is later. Extra payments after the same # are made first">Refinance After #</label></td>
+          <td><label for="refiAfter" title="The payment # of the current loan after which it is refinanced. While empty: the current payment #. Extra payments after the same # are made first">Refinance After #</label></td>
           <td><input type="number" inputmode="numeric" id="refiAfter" min="0" step="1"></td>
         </tr>
         <tr>
-          <td><label for="refiApr" title="APR of the new loan. Leave empty to skip the comparison">New APR (%)</label></td>
+          <td><label for="refiApr" title="APR of the new loan. While empty: 1% below the current APR">New APR (%)</label></td>
           <td><input type="number" inputmode="decimal" id="refiApr" min="0" max="20" step="0.001"></td>
         </tr>
         <tr>
@@ -880,7 +880,7 @@
       <h3>What is a refinance?</h3>
       <p>Lower or higher monthly payment | New full term | New APR</p>
       <p>A refinance replaces your mortgage with a new one, usually to get a lower APR or a different term. Unlike a recast, it changes the rate and comes with closing costs, typically a few percent of the loan. It breaks even once the interest saved covers those costs. Watch the term: starting a new 30 years lowers the payment, but can cost more interest in total.</p>
-      <p>To try it here, enter the new APR, term and closing costs in the Current vs Refinance section. The refinance comes after the current payment and any extra payments you added, unless you pick another payment number.</p>
+      <p>To try it here, enter the new APR, term and closing costs in the Current vs Refinance section. Until you enter your own, the refinance comes after the current payment, at an APR 1% lower.</p>
     </div>
     <div class="qa">
       <h3>Can I use it for a car or personal loan?</h3>
@@ -1703,13 +1703,15 @@
     function renderRefi() {
       refiOutEl.hidden = true;
       refiNoteEl.textContent = '';
-      refiAfterEl.placeholder = refiCostsEl.placeholder = '';
+      refiAfterEl.placeholder = refiAprEl.placeholder = refiCostsEl.placeholder = '';
       if (!currentResult) return;
       const inputs = getInputs();
       const { schedule, startBalance, payoffMonth } = currentResult;
       const now = typedPayment;
-      const lastExtra = Math.max(0, ...inputs.events.filter((ev) => (ev.amount > 0 || ev.recast) && ev.after < payoffMonth).map((ev) => ev.after));
-      const defaultAfter = Math.max(now, lastExtra);
+      // Left empty, the fields follow the main inputs: the current payment #, and 1% off the APR
+      const defaultAfter = Math.max(now, parseInt(paymentNumEl.value) || 0);
+      const defaultApr = Math.round(Math.max(0, inputs.apr - 1) * 1000) / 1000;
+      refiAprEl.placeholder = defaultApr;
       refiAfterEl.placeholder = defaultAfter;
       const after = parseInt(refiAfterEl.value);
       const done = Math.min(schedule.length, Number.isNaN(after) ? defaultAfter : Math.max(now, after)); // not in the past
@@ -1720,8 +1722,8 @@
       }
       const defaultCosts = loanMode ? 0 : Math.round(balance * 0.03);
       refiCostsEl.placeholder = defaultCosts;
-      const apr = parseFloat(refiAprEl.value);
-      const refi = Number.isNaN(apr) ? null : calculateMortgage({
+      const apr = refiAprEl.value === '' ? defaultApr : parseFloat(refiAprEl.value);
+      const refi = calculateMortgage({
         loanAmount: balance,
         apr,
         termYears: parseFloat(refiTermEl.value) || 0,
@@ -1730,7 +1732,7 @@
         events: inputs.events.filter((ev) => ev.after > done).map((ev) => ({ ...ev, after: ev.after - done })),
       });
       if (!refi) {
-        refiNoteEl.textContent = Number.isNaN(apr) ? 'Enter a new APR to compare' : 'Enter a valid APR and a term of at least 1 year';
+        refiNoteEl.textContent = 'Enter a valid APR and a term of at least 1 year';
         return;
       }
       const costs = refiCostsEl.value === '' ? defaultCosts : Math.max(0, parseFloat(refiCostsEl.value) || 0);
