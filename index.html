@@ -422,7 +422,8 @@
       font-size: 0.9rem; /* keeps the payment split on one line, so the chart doesn't jump while hovering */
     }
     #splitPay {
-      max-width: none;
+      width: 100%;
+      max-width: 24rem; /* about as wide as its text and the inputs */
       margin-top: 0;
     }
     /* Reads the hovered month as "pay this, save that"; fixed height so the chart doesn't jump */
@@ -530,6 +531,9 @@
       }
       .stats {
         column-gap: clamp(1rem, 17vw - 38px, 3rem);
+      }
+      #splitPay {
+        max-width: none;
       }
       .notes {
         font-size: clamp(0.75rem, 3.7vw, 0.9rem); /* split on one line for all but the largest loans, so the chart doesn't jump while scrubbing */
