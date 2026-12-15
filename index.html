@@ -229,8 +229,24 @@
     .split b.intr {
       color: #b91c1c;
     }
-    .split:empty {
-      display: none;
+    /* Paid and left as of the current payment # */
+    #paidTbl {
+      margin-top: 0.4rem;
+    }
+    #paidTbl th, #paidTbl td {
+      padding: 0.1rem 1.25rem 0.1rem 0;
+      font-size: 0.9rem;
+      text-align: right;
+    }
+    #paidTbl th:first-child {
+      text-align: left;
+    }
+    #paidTbl .val {
+      min-width: 0;
+      color: #047857;
+    }
+    #paidTbl .val:last-child {
+      color: #b91c1c;
     }
     .now {
       display: flex;
@@ -709,7 +725,11 @@
   <h3>One-Off Extra Payments <button type="button" id="addEvent">+ Add</button></h3>
   <div class="now"><label for="paymentNum" title="Payments made so far. Moves to the latest one-off payment when you add or change one; type a number to set it yourself. The monthly extra starts at the number you typed">Current Payment #</label>
     <input type="number" inputmode="numeric" id="paymentNum" min="0" value="0" step="1"></div>
-  <p class="split" id="splitNow"></p>
+  <table class="tbl" id="paidTbl" hidden>
+    <tr><th></th><th>Principal</th><th>Interest</th></tr>
+    <tr><th>Paid</th><td class="val"></td><td class="val"></td></tr>
+    <tr><th>Left</th><td class="val"></td><td class="val"></td></tr>
+  </table>
   <div class="tbl-scroll">
   <table class="tbl events" id="eventsTbl" hidden>
     <thead>
@@ -856,7 +876,8 @@
     const eventsTblEl = document.getElementById('eventsTbl');
     const modeEls = [...document.querySelectorAll('input[name="mode"]')];
     let loanMode = false; // true: a plain loan (car, personal…) instead of a mortgage
-    const splitEls = Object.fromEntries(['Pay', 'Now'].map((id) => [id, document.getElementById(`split${id}`)]));
+    const splitPayEl = document.getElementById('splitPay');
+    const paidTblEl = document.getElementById('paidTbl');
 
     const formatter = new Intl.NumberFormat('en-US', {
       style: 'currency',
@@ -1304,10 +1325,10 @@
 
     // How one month's payment splits between interest and principal (null clears it)
     function showPayment(row) {
-      if (!row) return showSplit(splitEls.Pay, '', 0);
-      if (row.payment <= 0.005) return showSplit(splitEls.Pay, `Payment #${row.month}: nothing left to pay`, 0);
+      if (!row) return showSplit(splitPayEl, '', 0);
+      if (row.payment <= 0.005) return showSplit(splitPayEl, `Payment #${row.month}: nothing left to pay`, 0);
       const share = row.interest / row.payment;
-      showSplit(splitEls.Pay, `Payment #${row.month}: <b class="intr">${formatter.format(row.interest)}</b> interest, <b>${formatter.format(row.principal)}</b> principal`, share);
+      showSplit(splitPayEl, `Payment #${row.month}: <b class="intr">${formatter.format(row.interest)}</b> interest, <b>${formatter.format(row.principal)}</b> principal`, share);
     }
 
     function currentRow() {
@@ -1547,7 +1568,7 @@
         currentResult = null;
         resetChartNote();
         showPayment(null);
-        splitEls.Now.textContent = '';
+        paidTblEl.hidden = true;
         otherCost = 0;
         Object.values(statEls).forEach((el) => (el.textContent = ''));
         renderMore();
@@ -1573,10 +1594,8 @@
       // Other costs run for every month with a payment (they stop at payoff)
       otherCost = inputs.other;
       const otherTotal = otherCost * result.schedule.filter((m) => m.payment > 0.005).length;
-      splitEls.Now.innerHTML = currentPayment > 0
-        ? `Paid so far: <b>${formatter.format(principalPaid)}</b> principal and <b class="intr">${formatter.format(interestPaid)}</b> interest. ` +
-          `Left: <b>${formatter.format(remBal)}</b> and <b class="intr">${formatter.format(remIntr)}</b>`
-        : '';
+      paidTblEl.hidden = currentPayment <= 0;
+      [principalPaid, interestPaid, remBal, remIntr].forEach((v, k) => (paidTblEl.querySelectorAll('.val')[k].textContent = formatter.format(v)));
       // Key numbers: the regular payment after all recasts, interest over the whole loan, time left from the current payment
       const payoff = result.startBalance <= 1e-6 ? 0 : result.payoffMonth;
       const level = payoff > 0 ? result.schedule[payoff - 1].level : 0;

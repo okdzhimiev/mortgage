@@ -14,7 +14,7 @@
   - **Home price − down payment = loan**, and any of them can be edited. The down payment % stays put unless you change it: a new price updates the loan, a new loan updates the price. A note shows when less than 20% down makes PMI likely.
 - **Interest vs principal**, in words and as a red/green bar, extras included:
   - **This payment:** how the current payment splits. It follows the mouse when you hover the chart.
-  - **Paid so far / left:** shown below the current payment # when it is set.
+  - **Paid / left:** a small table of principal and interest, shown below the current payment # when it is set.
 - **Extra principal payments:**
   - **Recurring:** a monthly extra, starting at the current payment # you typed in (from the first payment otherwise).
   - **One-off:** lump sums after any payment #, each with an optional **recast**. A recast re-amortizes the balance over the remaining original term, which lowers the payment and keeps the payoff date; the row shows by how much the payment drops.
