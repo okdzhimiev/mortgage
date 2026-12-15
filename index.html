@@ -46,7 +46,7 @@
       color: #111;
       line-height: 1.6;
       padding: 1rem 1rem 2rem;
-      max-width: 1120px;
+      max-width: 1040px; /* one column, the same order as on phones; the chart fits a label per year for 30 years */
       margin: 0 auto;
     }
     [hidden] {
@@ -145,22 +145,17 @@
       color: inherit;
     }
     .panels {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: flex-start;
-      gap: 1rem 2rem;
       margin-bottom: 1.5rem;
     }
     .results {
-      flex: 1 1 24rem;
-      min-width: 0;
+      margin-top: 1rem;
     }
     /* Key numbers above the breakdown */
     .stats {
       display: grid;
-      grid-template-columns: repeat(4, auto);
+      grid-template-columns: auto auto;
       justify-content: start;
-      gap: 0.75rem 1.5rem;
+      gap: 0.5rem 3rem;
       margin-bottom: 0.75rem;
     }
     .stats > div {
@@ -183,8 +178,10 @@
       font-size: 0.9rem;
       font-weight: normal;
       line-height: 1.5;
-      min-height: 1.5em;
       color: #6b7280;
+    }
+    .stats dd.sub:empty {
+      display: none;
     }
     .stats dd.better {
       color: #047857;
@@ -356,6 +353,7 @@
     }
     .main-in td:last-child {
       width: 12rem;
+      padding-right: 0;
     }
     .main-in .down {
       display: flex;
@@ -386,18 +384,22 @@
       outline: none;
       box-shadow: 0 0 0 2px rgba(59,130,246,0.15);
     }
-    /* Chart title, with its controls on the right */
+    /* Chart title, with Download CSV on the right */
     .bar {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 0.25rem 1rem;
+      gap: 0.25rem;
       color: #374151;
     }
     .bar h3 {
       margin-right: auto;
     }
+    /* Right above the chart */
     .opt {
+      display: block;
+      width: fit-content;
+      margin-top: 0.15rem;
       font-size: 0.85rem;
       font-weight: normal;
       color: #4b5563;
@@ -411,22 +413,21 @@
       margin-bottom: 1rem;
       position: relative;
     }
-    /* Under the chart title: the pay-to-save message, and the payment split on the right */
+    /* Under the chart title: the payment split, then the pay-to-save message */
     .notes {
       display: flex;
-      align-items: flex-start;
-      gap: 0.25rem 1.5rem;
-      margin-top: 0.25rem;
+      flex-direction: column-reverse;
+      gap: 0.6rem;
+      margin-top: 0.5rem;
       font-size: 0.9rem; /* keeps the payment split on one line, so the chart doesn't jump while hovering */
     }
     #splitPay {
-      flex: 0 0 23.5rem;
+      max-width: none;
       margin-top: 0;
     }
     /* Reads the hovered month as "pay this, save that"; fixed height so the chart doesn't jump */
     #chartNote {
-      flex: 1;
-      min-height: 3em;
+      min-height: 1.5em;
       line-height: 1.5;
       color: #4b5563;
       font-variant-numeric: tabular-nums;
@@ -492,20 +493,8 @@
       body {
         padding: 1rem;
       }
-    }
-    @media (max-width: 1090px) {
-      .stats {
-        grid-template-columns: 1fr 1fr;
-      }
-    }
-    @media (max-width: 950px) {
-      .notes {
-        flex-direction: column-reverse;
-        align-items: stretch;
-      }
-      #splitPay, #chartNote {
-        flex: none;
-        max-width: none;
+      #chartNote {
+        min-height: 3em; /* two lines */
       }
     }
     /* Phones */
@@ -533,13 +522,6 @@
       input[type="number"] {
         font-size: 16px; /* below 16px iOS Safari zooms in on focus */
       }
-      .panels > * {
-        min-width: 0;
-        max-width: 100%;
-      }
-      #chartNote {
-        min-height: 4.5em;
-      }
       .tbl th, .tbl td {
         padding: 0.25rem 0.45rem;
       }
@@ -547,7 +529,7 @@
         width: 100%;
       }
       .stats {
-        gap: 0.5rem 1rem;
+        column-gap: clamp(1rem, 17vw - 38px, 3rem);
       }
       .notes {
         font-size: clamp(0.75rem, 3.7vw, 0.9rem); /* split on one line for all but the largest loans, so the chart doesn't jump while scrubbing */
@@ -626,12 +608,12 @@
 
   <div id="chart-container">
     <div class="bar"><h3>Loan Amortization</h3>
-      <label class="opt" title="Loss: interest + other costs, the money that doesn't pay down the loan. At each month: all of it paid from the first payment up to then, divided by the number of payments made"><input type="checkbox" id="showAvg"> Average loss to date</label>
       <button type="button" id="saveCsv" title="Downloads a file to your device with every payment until payoff: principal, interest, extras, other costs and the balance left. Opens in Excel, Google Sheets, LibreOffice…">Download CSV</button></div>
     <div class="notes">
       <div id="chartNote"></div>
       <div class="split" id="splitPay" title="Follows the mouse over the chart"><p></p><div class="ratio"><i></i></div></div>
     </div>
+    <label class="opt" title="Loss: interest + other costs, the money that doesn't pay down the loan. At each month: all of it paid from the first payment up to then, divided by the number of payments made"><input type="checkbox" id="showAvg"> Average loss to date</label>
     <svg id="chart" viewBox="0 0 800 500" preserveAspectRatio="xMinYMid meet"></svg>
   </div>
 
@@ -1034,10 +1016,10 @@
         chartEl.innerHTML += `<line x1="${margin}" y1="${y}" x2="${width - margin}" y2="${y}" stroke="#e5e7eb" stroke-width="1"/>`;
         chartEl.innerHTML += `<text x="${margin - 4}" y="${y + 4}" font-size="11" fill="#6b7280" text-anchor="end">${numFormatter.format(tickVal)}</text>`;
       }
-      // X: labels every 1, 2 or 5 years so they don't crowd
+      // X: labels every 1, 2 or 5 years, at least 30px apart
       const totalYr = Math.floor(maxMonth / 12);
       const yrPx = plotWidth / (maxMonth / 12);
-      const yrStep = yrPx < 24 ? 5 : yrPx < 48 ? 2 : 1;
+      const yrStep = yrPx < 15 ? 5 : yrPx < 30 ? 2 : 1;
       for (let yr = 0; yr <= totalYr; yr++) {
         const month = yr * 12;
         const frac = Math.min(1, month / maxMonth);
@@ -1307,8 +1289,8 @@
           const saved = Math.max(0, currentResult.totalInterest - paid.totalInterest);
           const sooner = payoffOf(currentResult) - payoffOf(paid);
           const saveStr = formatter.format(saved);
-          const gain = sooner > 0 ? ` and finish ${sooner} month${sooner > 1 ? 's' : ''} sooner` : '';
-          chartNoteEl.innerHTML = `Pay <span class="pay">${princCurrToHoverStr}</span> extra ${currPayment > 0 ? `after payment #${currPayment}` : 'up front'} to save <span class="save">${saveStr}</span> in interest${gain}`;
+          const gain = sooner > 0 ? ` and finish ${sooner} month${sooner > 1 ? 's' : ''} earlier` : '';
+          chartNoteEl.innerHTML = `Extra <span class="pay">${princCurrToHoverStr}</span> ${currPayment > 0 ? `after payment #${currPayment}` : 'up front'} can save <span class="save">${saveStr}</span> in interest${gain}`;
           princCurrToHoverStr = `Pay ${princCurrToHoverStr}`;
           intrCurrToHoverStr = `Save ${saveStr}`;
           intrHoverToEndStr = formatter.format(Math.max(0, paid.totalInterest - cumToCurr)); // still to pay after that
@@ -1735,7 +1717,7 @@
       }
       const years = Math.floor(months / 12);
       const yrPx = (right - margin) / years;
-      const yrStep = yrPx < 24 ? 5 : yrPx < 48 ? 2 : 1;
+      const yrStep = yrPx < 15 ? 5 : yrPx < 30 ? 2 : 1;
       for (let yr = 0; yr <= years; yr++) {
         const x = xOf(yr * 12);
         if (yr % yrStep === 0) svg += `<text x="${x}" y="${height - 20}" font-size="12" fill="#6b7280" text-anchor="middle">${yr}</text>`;
