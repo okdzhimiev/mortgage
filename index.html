@@ -411,9 +411,22 @@
       margin-bottom: 1rem;
       position: relative;
     }
+    /* Under the chart title: the pay-to-save message, and the payment split on the right */
+    .notes {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.25rem 1.5rem;
+      margin-top: 0.25rem;
+      font-size: 0.9rem; /* keeps the payment split on one line, so the chart doesn't jump while hovering */
+    }
+    #splitPay {
+      flex: 0 0 23.5rem;
+      margin-top: 0;
+    }
     /* Reads the hovered month as "pay this, save that"; fixed height so the chart doesn't jump */
     #chartNote {
-      min-height: 1.5em;
+      flex: 1;
+      min-height: 3em;
       line-height: 1.5;
       color: #4b5563;
       font-variant-numeric: tabular-nums;
@@ -485,6 +498,16 @@
         grid-template-columns: 1fr 1fr;
       }
     }
+    @media (max-width: 950px) {
+      .notes {
+        flex-direction: column-reverse;
+        align-items: stretch;
+      }
+      #splitPay, #chartNote {
+        flex: none;
+        max-width: none;
+      }
+    }
     /* Phones */
     @media (max-width: 600px) {
       body {
@@ -526,8 +549,8 @@
       .stats {
         gap: 0.5rem 1rem;
       }
-      #splitPay p {
-        font-size: clamp(0.75rem, 3.7vw, 1rem); /* one line for all but the largest loans, so the chart doesn't jump while scrubbing */
+      .notes {
+        font-size: clamp(0.75rem, 3.7vw, 0.9rem); /* split on one line for all but the largest loans, so the chart doesn't jump while scrubbing */
       }
       .stats dd {
         font-size: 1.35rem;
@@ -595,7 +618,6 @@
     <div title="Every payment until payoff, with extras and other costs if set. For a home, plus the down payment"><dt id="costLbl">Total cost</dt><dd id="statCost"></dd><dd class="sub" id="statCostSub"></dd></div>
     <div><dt>Paid off in</dt><dd id="statTime"></dd><dd class="sub better" id="statTimeSub"></dd></div>
   </dl>
-  <div class="split" id="splitPay" title="Follows the mouse over the chart"><p></p><div class="ratio"><i></i></div></div>
   <p class="split" id="splitNow"></p>
   </div>
   </div>
@@ -606,7 +628,10 @@
     <div class="bar"><h3>Loan Amortization</h3>
       <label class="opt" title="Loss: interest + other costs, the money that doesn't pay down the loan. At each month: all of it paid from the first payment up to then, divided by the number of payments made"><input type="checkbox" id="showAvg"> Average loss to date</label>
       <button type="button" id="saveCsv" title="Downloads a file to your device with every payment until payoff: principal, interest, extras, other costs and the balance left. Opens in Excel, Google Sheets, LibreOffice…">Download CSV</button></div>
-    <div id="chartNote"></div>
+    <div class="notes">
+      <div id="chartNote"></div>
+      <div class="split" id="splitPay" title="Follows the mouse over the chart"><p></p><div class="ratio"><i></i></div></div>
+    </div>
     <svg id="chart" viewBox="0 0 800 500" preserveAspectRatio="xMinYMid meet"></svg>
   </div>
 
