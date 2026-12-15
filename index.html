@@ -435,6 +435,44 @@
     }
     #chartNote .pay { color: #047857; font-weight: 600; }
     #chartNote .save { color: #b91c1c; font-weight: 600; }
+    /* "Hover/Tap to interact", over the middle of the chart until it is first used */
+    .plot {
+      position: relative;
+    }
+    .hint {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      /* frosted glass: the chart shows through, blurred */
+      background: rgba(255, 255, 255, 0.55);
+      -webkit-backdrop-filter: blur(10px) saturate(1.5);
+      backdrop-filter: blur(10px) saturate(1.5);
+      border: 1px solid rgba(0, 0, 0, 0.08);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+      color: #374151;
+      font-size: 0.85rem;
+      font-weight: 500;
+      padding: 0.45rem 0.9rem;
+      border-radius: 999px;
+      white-space: nowrap;
+      transition: opacity 0.6s;
+    }
+    .hint.gone {
+      opacity: 0;
+    }
+    #chart:empty + .hint, .hint .touch {
+      display: none;
+    }
+    @media (hover: none) {
+      .hint .mouse {
+        display: none;
+      }
+      .hint .touch {
+        display: inline;
+      }
+    }
     #chart {
       touch-action: pan-y; /* horizontal finger drags scrub the chart; vertical still scrolls the page */
       width: 100%;
@@ -618,7 +656,10 @@
       <div class="split" id="splitPay" title="Follows the mouse over the chart"><p></p><div class="ratio"><i></i></div></div>
     </div>
     <label class="opt" title="Loss: interest + other costs, the money that doesn't pay down the loan. At each month: all of it paid from the first payment up to then, divided by the number of payments made"><input type="checkbox" id="showAvg"> Average loss to date</label>
-    <svg id="chart" viewBox="0 0 800 500" preserveAspectRatio="xMinYMid meet"></svg>
+    <div class="plot">
+      <svg id="chart" viewBox="0 0 800 500" preserveAspectRatio="xMinYMid meet"></svg>
+      <div class="hint" id="hint"><span class="mouse">Hover to interact</span><span class="touch">Tap to interact</span></div>
+    </div>
   </div>
 
   <section class="extras">
@@ -1794,6 +1835,11 @@
     growthEl.onpointermove = growthEl.onpointerdown = hoverGrowth;
     growthEl.onpointerleave = (e) => { if (e.pointerType === 'mouse') leaveGrowth(); };
     growthEl.onpointercancel = leaveGrowth;
+
+    // "Hover/Tap to interact": fades away once the chart is used
+    const hideHint = () => document.getElementById('hint').classList.add('gone');
+    chartEl.addEventListener('pointermove', hideHint, { once: true });
+    chartEl.addEventListener('pointerdown', hideHint, { once: true });
 
     document.addEventListener('pointerdown', (e) => {
       if (e.pointerType !== 'mouse' && !chartEl.contains(e.target)) handleMouseLeave();
