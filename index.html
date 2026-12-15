@@ -569,19 +569,19 @@
       <td><input type="number" inputmode="decimal" id="term" min="1" max="40" step="1" value="30"></td>
     </tr>
     <tr>
-      <td><label for="extraMo" title="Added to principal with every payment, starting at the current payment #">Extra Principal ($/mo)</label></td>
-      <td><input type="number" inputmode="decimal" id="extraMo" min="0" step="50" value="0"></td>
-    </tr>
-    <tr>
       <td colspan="2"><button type="button" id="moreBtn" aria-expanded="false">More options</button></td>
-    </tr>
-    <tr class="more" hidden>
-      <td><label for="paymentNum">Current Payment #</label></td>
-      <td><input type="number" inputmode="decimal" id="paymentNum" min="0" value="0" step="1"></td>
     </tr>
     <tr class="more" hidden>
       <td><label for="other" title="Escrow (property tax, insurance), PMI, HOA…">Other Costs ($/mo)</label></td>
       <td><input type="number" inputmode="decimal" id="other" min="0" step="50" value="0"></td>
+    </tr>
+    <tr class="more" hidden>
+      <td><label for="extraMo" title="Added to principal with every payment, starting at the current payment #">Extra Principal ($/mo)</label></td>
+      <td><input type="number" inputmode="decimal" id="extraMo" min="0" step="50" value="0"></td>
+    </tr>
+    <tr class="more" hidden>
+      <td><label for="paymentNum">Current Payment #</label></td>
+      <td><input type="number" inputmode="decimal" id="paymentNum" min="0" value="0" step="1"></td>
     </tr>
   </table>
 
@@ -1562,14 +1562,15 @@
     }
 
     // --- More options ---
-    // Current payment # and other costs are folded away; while folded, the button names the ones in use
+    // Other costs, extra principal and current payment # are folded away; while folded, the button names the ones in use
     const moreBtnEl = document.getElementById('moreBtn');
     function renderMore(open = moreBtnEl.getAttribute('aria-expanded') === 'true') {
       moreBtnEl.setAttribute('aria-expanded', open);
       document.querySelectorAll('.more').forEach((tr) => (tr.hidden = !open));
       const used = [];
-      if (num(paymentNumEl) > 0) used.push(`payment #${num(paymentNumEl)}`);
       if (num(otherEl) > 0) used.push(`${formatter.format(num(otherEl))}/mo other costs`);
+      if (num(extraMoEl) > 0) used.push(`${formatter.format(num(extraMoEl))}/mo extra`);
+      if (num(paymentNumEl) > 0) used.push(`payment #${num(paymentNumEl)}`);
       moreBtnEl.textContent = 'More options' + (!open && used.length ? `: ${used.join(', ')}` : '');
     }
     moreBtnEl.onclick = () => renderMore(moreBtnEl.getAttribute('aria-expanded') !== 'true');
@@ -2001,7 +2002,7 @@
     // Open what the link sets
     document.getElementById('refiBox').open = ['refi_after', 'refi_apr', 'refi_term', 'refi_costs'].some((key) => params.has(key));
     document.getElementById('growthBox').open = ['invest', 'invest_apr', 'home', 'home_growth'].some((key) => params.has(key));
-    renderMore(num(otherEl) > 0);
+    renderMore(num(otherEl) > 0 || num(extraMoEl) > 0);
     update();
   </script>
 </body>

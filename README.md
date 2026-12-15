@@ -10,7 +10,7 @@
 ## Features
 - **Mortgage / Loan** switch: *Loan* is for a car, personal or any other loan with fixed monthly payments. It leaves out the home price, down payment, recasts and the investment vs home value section. Each side keeps its own numbers while the page is open; the link has `type=loan` for a loan, e.g. https://mortgagestrats.com/?type=loan&loan=45000&apr=7&term=6
 - **Key numbers** at the top: monthly payment, total interest and time to payoff, with what the extras save. With a recast, the monthly payment is the one after it.
-- **Inputs:** home price, down payment ($ or %), loan amount, APR, term, current payment #, extra principal ($/mo), and other costs ($/mo: escrow, PMI, HOA…). The current payment # and other costs are under **More options**.
+- **Inputs:** home price, down payment ($ or %), loan amount, APR, term, and under **More options**: other costs ($/mo: escrow, PMI, HOA…), extra principal ($/mo) and current payment #.
   - **Home price − down payment = loan**, and any of them can be edited. The down payment % stays put unless you change it: a new price updates the loan, a new loan updates the price. A note shows when less than 20% down makes PMI likely.
 - **Results table:**
   - **Month N:** the breakdown for the current payment. It follows the mouse when you hover the chart.
