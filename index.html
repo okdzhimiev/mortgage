@@ -925,7 +925,7 @@
     </div>
     <div class="qa">
       <h3>Is my data private?</h3>
-      <p>Yes. Everything is calculated in your browser. Nothing you enter is sent anywhere, and the page uses no cookies. The main inputs are kept in the page link, so you can bookmark or share a scenario.</p>
+      <p>Yes. Everything is calculated in your browser. Nothing you enter is sent anywhere, and the page uses no cookies. Your inputs, extra payments included, are kept in the page link, so you can bookmark or share a scenario.</p>
     </div>
   </section>
 
@@ -1017,10 +1017,10 @@
           `<td class="mort"><input type="checkbox" class="ev-recast"${ev.recast ? ' checked' : ''}><span class="ev-drop" title="Change in the monthly payment"></span></td>` +
           `<td class="val ev-saved"></td>` +
           `<td><button type="button" class="ev-del" title="Remove">✕</button></td>`;
-        tr.querySelector('.ev-after').oninput = (e) => { ev.after = Math.max(0, parseInt(e.target.value) || 0); followEvents = true; update(); };
-        tr.querySelector('.ev-amount').oninput = (e) => { ev.amount = Math.max(0, parseFloat(e.target.value) || 0); update(); };
-        tr.querySelector('.ev-recast').onchange = (e) => { ev.recast = e.target.checked; update(); };
-        tr.querySelector('.ev-del').onclick = () => { events.splice(k, 1); followEvents = true; renderEventRows(); update(); };
+        tr.querySelector('.ev-after').oninput = (e) => { ev.after = Math.max(0, parseInt(e.target.value) || 0); followEvents = true; syncUrl(); update(); };
+        tr.querySelector('.ev-amount').oninput = (e) => { ev.amount = Math.max(0, parseFloat(e.target.value) || 0); syncUrl(); update(); };
+        tr.querySelector('.ev-recast').onchange = (e) => { ev.recast = e.target.checked; syncUrl(); update(); };
+        tr.querySelector('.ev-del').onclick = () => { events.splice(k, 1); followEvents = true; syncUrl(); renderEventRows(); update(); };
         eventRowsEl.appendChild(tr);
       });
     }
@@ -2189,6 +2189,25 @@
       for (const [el, f] of followers) if (!f.custom) el.value = f.source();
     }
     syncGrowth();
+    // One-off payments: ?extra=12-10000_24-5000r is $10,000 after payment #12 and $5,000 after #24 with a recast.
+    // Only characters that are not percent-encoded, to keep links short. Entries that don't parse are skipped.
+    const eventsToUrl = () => events.map((ev) => `${ev.after}-${ev.amount}${ev.recast ? 'r' : ''}`).join('_');
+    const eventsFromUrl = (text) => text.split('_')
+      .map((entry) => /^(\d{1,4})-(\d{1,12}(?:\.\d+)?)(r?)$/.exec(entry.trim()))
+      .filter(Boolean)
+      .map(([, after, amount, recast]) => ({ after: Number(after), amount: Number(amount), recast: recast === 'r' && !loanMode }));
+    // Current payment # typed in: ?paid=36. With an "f" (36f) the number shown has since followed a later one-off payment
+    function paidToUrl() {
+      if (followEvents) return typedPayment > 0 ? typedPayment + (events.some((ev) => ev.after > typedPayment) ? 'f' : '') : '';
+      return typedPayment > 0 || events.length ? String(typedPayment) : '';
+    }
+    events = eventsFromUrl(params.get('extra') || '');
+    const urlPaid = /^(\d{1,4})(f?)$/.exec((params.get('paid') || '').trim());
+    if (urlPaid) {
+      typedPayment = Number(urlPaid[1]);
+      followEvents = urlPaid[2] === 'f';
+      paymentNumEl.value = typedPayment;
+    }
     function syncUrl() {
       const p = new URLSearchParams(location.search);
       for (const [key, el] of urlInputs) p.set(key, el.value);
@@ -2198,6 +2217,9 @@
         if (loanMode && (growthInputs.includes(el) || recastInputs.includes(el))) p.delete(key); // not shown
         else if (followers.has(el) ? !followers.get(el).custom : el.value === el.defaultValue) p.delete(key);
         else p.set(key, el.value);
+      }
+      for (const [key, v] of [['extra', eventsToUrl()], ['paid', paidToUrl()]]) {
+        if (v) p.set(key, v); else p.delete(key);
       }
       if (showAvgEl.checked) p.set('avg', ''); else p.delete('avg');
       // URLSearchParams writes a bare flag as "avg="; keep it bare
@@ -2214,6 +2236,7 @@
     paymentNumEl.oninput = () => {
       typedPayment = Math.max(0, parseInt(paymentNumEl.value) || 0);
       followEvents = false;
+      syncUrl();
       update();
     };
     showAvgEl.onchange = () => { syncUrl(); update(); };
@@ -2230,6 +2253,7 @@
       const after = events.length ? events[events.length - 1].after + 1 : Math.max(0, parseInt(paymentNumEl.value) || 0);
       events.push({ after, amount: 10000, recast: false });
       followEvents = true;
+      syncUrl();
       renderEventRows();
       update();
     };
@@ -2238,6 +2262,7 @@
     document.getElementById('refiBox').open = ['refi_after', 'refi_apr', 'refi_term', 'refi_costs'].some((key) => params.has(key));
     document.getElementById('growthBox').open = ['invest', 'invest_apr', 'home', 'home_growth'].some((key) => params.has(key));
     renderMore(num(otherEl) > 0 || num(extraMoEl) > 0);
+    renderEventRows();
     update();
   </script>
 </body>
