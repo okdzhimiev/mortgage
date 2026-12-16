@@ -63,10 +63,25 @@
     header {
       display: flex;
       flex-wrap: wrap;
-      align-items: center;
+      align-items: baseline;
       justify-content: space-between;
       gap: 0.25rem 1rem;
       margin-bottom: 1rem;
+    }
+    /* Looks like a link, next to the title; the switch stays on the right */
+    #resetBtn {
+      margin-right: auto;
+      padding: 0.25rem 0;
+      border: none;
+      background: none;
+      font: inherit;
+      color: #2563eb;
+      text-decoration: underline;
+      text-underline-offset: 2px;
+      cursor: pointer;
+    }
+    #resetBtn:hover {
+      color: #1e40af;
     }
     /* Mortgage / Loan switch */
     .mode {
@@ -584,17 +599,20 @@
         margin: 0;
         padding: 0.75rem 0.75rem 1.5rem;
       }
-      /* Title and switch share one line, down to 320px wide */
+      /* Title, reset and switch share one line, down to 375px wide */
       header {
         flex-wrap: nowrap;
         gap: 0.5rem;
       }
       h1 {
-        font-size: clamp(0.9rem, 7.2vw - 8px, 1.5rem);
+        font-size: clamp(0.9rem, 9.5vw - 20px, 1.5rem);
         white-space: nowrap;
       }
-      .mode {
+      .mode, #resetBtn {
         flex-shrink: 0;
+      }
+      #resetBtn {
+        font-size: 0.9rem;
       }
       .mode span {
         padding: 0.25rem 0.5rem;
@@ -690,11 +708,21 @@
         font-size: 0.9rem;
       }
     }
+    /* Narrow phones: the switch goes below the title */
+    @media (max-width: 374px) {
+      header {
+        flex-wrap: wrap;
+      }
+      h1 {
+        font-size: 1.25rem;
+      }
+    }
   </style>
 </head>
 <body>
   <header>
     <h1 id="pageTitle">Mortgage Calculator</h1>
+    <button type="button" id="resetBtn" title="Clear everything, one-off payments included, and start from the default numbers. The browser's Back button brings yours back">Reset</button>
     <fieldset class="mode" aria-label="Loan type">
       <label><input type="radio" name="mode" value="mortgage" checked><span>Mortgage</span></label>
       <label title="Car, personal, student… any loan with fixed monthly payments"><input type="radio" name="mode" value="loan"><span>Loan</span></label>
@@ -2256,6 +2284,11 @@
       syncUrl();
       renderEventRows();
       update();
+    };
+    // Reset: open the page without parameters. A normal navigation, so Back returns to the numbers in the URL
+    document.getElementById('resetBtn').onclick = () => {
+      syncUrl();
+      location.assign(location.pathname + (loanMode ? '?type=loan' : ''));
     };
     // Open what the link sets
     document.getElementById('recastBox').open = ['recast_after', 'recast_amount', 'recast_fee'].some((key) => params.has(key));
