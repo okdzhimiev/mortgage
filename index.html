@@ -214,7 +214,7 @@
       color: #111827;
       white-space: nowrap;
     }
-    /* Result tables (refinance, investment): thin lines between the rows, nothing else */
+    /* Result tables (recast, refinance, investment): thin lines between the rows, nothing else */
     .out tr:not(:first-child) > * {
       border-top: 1px solid #e5e7eb;
     }
@@ -550,9 +550,9 @@
     .growth .panels > * + * {
       margin-top: 0.75rem;
     }
-    #refiOut .val { white-space: nowrap; }
-    #refiOut .better, .events .better { color: #047857; }
-    #refiOut .worse { color: #b91c1c; }
+    :is(#recastOut, #refiOut) .val { white-space: nowrap; }
+    :is(#recastOut, #refiOut) .better, .events .better { color: #047857; }
+    :is(#recastOut, #refiOut) .worse { color: #b91c1c; }
     #growthChart {
       display: block;
       touch-action: pan-y;
@@ -606,7 +606,10 @@
       .tbl th, .tbl td {
         padding: 0.25rem 0.45rem;
       }
-      /* Refinance and investment: as wide as the page, fields lined up with the main ones */
+      /* Recast, refinance and investment: as wide as the page, fields lined up with the main ones */
+      #growthBox summary small {
+        display: none; /* no room next to the title */
+      }
       .growth .tbl {
         width: 100%;
       }
@@ -620,15 +623,15 @@
       .growth .out tr > :last-child {
         padding-right: 0;
       }
-      /* Refinance: four columns side by side; if they still don't fit, row names stay pinned on the left */
-      #refiOut th, #refiOut td {
+      /* Recast and refinance: four columns side by side; if they still don't fit, row names stay pinned on the left */
+      :is(#recastOut, #refiOut) :is(th, td) {
         padding: 0.3rem 0 0.3rem 0.35rem;
         font-size: clamp(0.75rem, 3.5vw, 0.8rem);
       }
-      #refiOut th {
+      :is(#recastOut, #refiOut) th {
         white-space: normal;
       }
-      #refiOut th:first-child {
+      :is(#recastOut, #refiOut) th:first-child {
         position: sticky;
         left: 0;
         padding-left: 0;
@@ -783,8 +786,41 @@
   </div>
   </section>
 
+  <details class="growth mort" id="recastBox">
+    <summary><h3>Recast Estimate</h3><small>Lower payment?</small></summary>
+    <div class="panels">
+      <table class="tbl">
+        <tr>
+          <td><label for="recastAfter" title="The payment # after which the lump sum is paid and the loan is recast. While empty: the current payment #">Recast After #</label></td>
+          <td><input type="number" inputmode="numeric" id="recastAfter" min="0" step="1"></td>
+        </tr>
+        <tr>
+          <td><label for="recastAmount" title="Extra principal paid right before the recast, on top of any extra payments already planned. Many servicers ask for at least $5,000 to $10,000">Lump Sum ($)</label></td>
+          <td><input type="number" inputmode="decimal" id="recastAmount" min="0" step="1000" value="10000"></td>
+        </tr>
+        <tr>
+          <td><label for="recastFee" title="Charged by the servicer, often $150 to $500. Paid up front, not added to the loan">Recast Fee ($)</label></td>
+          <td><input type="number" inputmode="decimal" id="recastFee" min="0" step="50" value="250"></td>
+        </tr>
+      </table>
+      <div id="recastOut" hidden>
+      <div class="tbl-scroll">
+      <table class="tbl out">
+        <tr title="Green: better than the current loan, red: worse"><th></th><th>Current Loan</th><th>Lump Sum Only</th><th>Lump Sum + Recast</th></tr>
+        <tr title="Regular payment right after the lump sum, without extra principal or other costs"><th>Monthly P+I</th><td class="val"></td><td class="val"></td><td class="val"></td></tr>
+        <tr><th>Paid Off In</th><td class="val"></td><td class="val"></td><td class="val"></td></tr>
+        <tr><th>Interest Left</th><td class="val"></td><td class="val"></td><td class="val"></td></tr>
+        <tr><th>Recast Fee</th><td class="val"></td><td class="val"></td><td class="val"></td></tr>
+        <tr title="Remaining balance before the lump sum + interest + recast fee"><th>Total Left to Pay</th><td class="val"></td><td class="val"></td><td class="val"></td></tr>
+      </table>
+      </div>
+      </div>
+    </div>
+    <div class="note" id="recastNote"></div>
+  </details>
+
   <details class="growth" id="refiBox">
-    <summary><h3>Current vs Refinance</h3><small>Would a new rate pay off?</small></summary>
+    <summary><h3>Refinance Estimate</h3><small>Lower rate?</small></summary>
     <div class="panels">
       <table class="tbl">
         <tr>
@@ -874,13 +910,14 @@
     <div class="qa">
       <h3>What is a recast?</h3>
       <p>Lower monthly payment | Same original term | Same APR</p>
-      <p>A recast re-amortizes the remaining balance over the original term after a lump-sum payment. The payoff date stays the same and the monthly payment goes down. Tick <em>Recast</em> on a one-off payment to see the new payment.</p>
+      <p>A recast re-amortizes the remaining balance over the original term after a lump-sum payment. The payoff date stays the same and the monthly payment goes down. Servicers usually charge a small fee, and not every loan can be recast.</p>
+      <p>The <em>Recast Estimate</em> section compares it with keeping the loan as is, and with paying the same lump sum without a recast, which saves more interest but leaves the payment as it was. To add a recast to your plan and see it in the chart, tick <em>Recast</em> on a one-off payment.</p>
     </div>
     <div class="qa">
       <h3>What is a refinance?</h3>
       <p>Lower or higher monthly payment | New full term | New APR</p>
       <p>A refinance replaces your mortgage with a new one, usually to get a lower APR or a different term. Unlike a recast, it changes the rate and comes with closing costs, typically a few percent of the loan. It breaks even once the interest saved covers those costs. Watch the term: starting a new 30 years lowers the payment, but can cost more interest in total.</p>
-      <p>To try it here, enter the new APR, term and closing costs in the Current vs Refinance section. Until you enter your own, the refinance comes after the current payment, at an APR 1% lower.</p>
+      <p>To try it here, enter the new APR, term and closing costs in the <em>Refinance Estimate</em> section. Until you enter your own, the refinance comes after the current payment, at an APR 1% lower.</p>
     </div>
     <div class="qa">
       <h3>Can I use it for a car or personal loan?</h3>
@@ -1614,6 +1651,7 @@
         Object.values(statEls).forEach((el) => (el.textContent = ''));
         renderMore();
         document.querySelectorAll('.ev-saved, .ev-drop, .events tfoot .val').forEach((td) => (td.textContent = ''));
+        renderRecast();
         renderRefi();
         renderGrowth();
         return;
@@ -1673,6 +1711,7 @@
       chartEl.onpointerdown = (e) => { if (e.pointerType !== 'mouse') handleMouseMove(e); };
       chartEl.onpointerleave = (e) => { if (e.pointerType === 'mouse') handleMouseLeave(); };
       chartEl.onpointercancel = handleMouseLeave; // the browser took over to scroll
+      renderRecast();
       renderRefi();
       renderGrowth(); // shares the main chart's size and term
     }
@@ -1689,6 +1728,73 @@
       moreBtnEl.textContent = 'More options' + (!open && used.length ? `: ${used.join(', ')}` : '');
     }
     moreBtnEl.onclick = () => renderMore(moreBtnEl.getAttribute('aria-expanded') !== 'true');
+
+    // --- Recast ---
+    // What if: one more lump sum after payment # `done`, with and without a recast, next to the loan as planned.
+    // Planned extras and recasts count in all three. Nothing here changes the key numbers or the chart.
+    const recastAfterEl = document.getElementById('recastAfter');
+    const recastAmountEl = document.getElementById('recastAmount');
+    const recastFeeEl = document.getElementById('recastFee');
+    const recastInputs = [recastAfterEl, recastAmountEl, recastFeeEl];
+    const recastOutEl = document.getElementById('recastOut');
+    const recastNoteEl = document.getElementById('recastNote');
+
+    function renderRecast() {
+      recastOutEl.hidden = true;
+      recastNoteEl.textContent = '';
+      recastAfterEl.placeholder = '';
+      if (!currentResult || loanMode) return;
+      const inputs = getInputs();
+      const { schedule, startBalance, payoffMonth } = currentResult;
+      const defaultAfter = Math.max(typedPayment, parseInt(paymentNumEl.value) || 0);
+      recastAfterEl.placeholder = defaultAfter;
+      const after = parseInt(recastAfterEl.value);
+      const done = Math.min(schedule.length, Number.isNaN(after) ? defaultAfter : Math.max(typedPayment, after)); // not in the past
+      const balance = done > 0 ? schedule[done - 1].balance : startBalance;
+      if (balance <= 0.005) {
+        recastNoteEl.textContent = done > typedPayment ? `The loan is already paid off after payment #${done}` : 'The loan is already paid off';
+        return;
+      }
+      const amount = num(recastAmountEl);
+      const fee = num(recastFeeEl);
+      const money = (v) => formatter.format(Math.abs(v) < 0.005 ? 0 : v);
+      if (amount >= balance - 0.005) {
+        recastNoteEl.textContent = `The lump sum pays off the whole balance of ${money(balance)}: nothing left to recast`;
+        return;
+      }
+      const lump = calculateMortgage({ ...inputs, prepay: { after: done, amount } });
+      const recast = calculateMortgage({ ...inputs, events: [...inputs.events, { after: done, amount, recast: true }] });
+      const [keep, only, both] = [[currentResult, 0], [lump, 0], [recast, fee]].map(([res, cost]) => {
+        const interest = res.schedule.slice(done).reduce((sum, m) => sum + m.interest, 0);
+        return { level: res.schedule[done].level, months: res.payoffMonth - done, interest, cost, total: balance + interest + cost };
+      });
+      const drop = keep.level - both.level;
+      if (amount === 0 && drop < 0.005) { // without a lump sum, a recast only helps after earlier extra payments
+        recastNoteEl.textContent = 'Enter a lump sum';
+        return;
+      }
+      [['level', money], ['months', time], ['interest', money], ['cost', money], ['total', money]].forEach(([key, fmt], k) => {
+        const cells = recastOutEl.querySelectorAll('tr')[k + 1].querySelectorAll('td');
+        [keep, only, both].forEach((col, c) => {
+          cells[c].textContent = fmt(col[key]);
+          // Less is better in every row
+          cells[c].classList.toggle('better', col[key] - keep[key] < -0.005);
+          cells[c].classList.toggle('worse', col[key] - keep[key] > 0.005);
+        });
+      });
+      const net = keep.total - both.total; // > 0: cheaper than the current loan
+      const sooner = keep.months - only.months;
+      const parts = [
+        `${amount > 0 ? `Pay ${money(amount)}` : 'Recast'} ${done > 0 ? `after payment #${done}` : 'at the start'}`,
+        `With a recast: ${money(drop)}/mo less, ${money(Math.abs(net))} ${net < -0.005 ? 'more' : 'saved'} in total${fee > 0 ? ' after the fee' : ''}`,
+      ];
+      if (amount > 0) parts.push(`Without: same payment, ${money(keep.total - only.total)} saved${sooner > 0 ? `, paid off ${time(sooner)} sooner` : ''}`);
+      if (inputs.extraMo > 0 || inputs.events.some((ev) => ev.after >= done && ev.after < payoffMonth && (ev.amount > 0 || ev.recast))) {
+        parts.push('Extra payments already planned count in all columns');
+      }
+      recastNoteEl.textContent = parts.join(' · ');
+      recastOutEl.hidden = false;
+    }
 
     // --- Refinance ---
     // After payment # `done`, what is left of the current loan moves to a new one. Extras and recasts up to then are
@@ -1976,12 +2082,13 @@
     const urlInputs = [['loan', loanEl], ['apr', aprEl], ['term', termEl], ['other_costs', otherEl], ['extra_monthly', extraMoEl]];
     // Optional inputs: only added to the URL once changed from their defaults
     const urlOptional = ['invest', 'invest_apr', 'home', 'home_growth'].map((key, k) => [key, growthInputs[k]])
+      .concat([['recast_after', recastAfterEl], ['recast_amount', recastAmountEl], ['recast_fee', recastFeeEl]])
       .concat([['refi_after', refiAfterEl], ['refi_apr', refiAprEl], ['refi_term', refiTermEl], ['refi_costs', refiCostsEl]]);
     const params = new URLSearchParams(location.search);
 
     // --- Mortgage or other loan ---
     // Each side keeps its own numbers while the page is open; the URL holds the one shown (?type=loan for a loan)
-    const modeFields = [priceEl, downEl, downPctEl, loanEl, aprEl, termEl, paymentNumEl, extraMoEl, otherEl, refiAfterEl, refiAprEl, refiTermEl, refiCostsEl];
+    const modeFields = [priceEl, downEl, downPctEl, loanEl, aprEl, termEl, paymentNumEl, extraMoEl, otherEl, ...recastInputs, refiAfterEl, refiAprEl, refiTermEl, refiCostsEl];
     const mortgageDefaults = modeFields.map((el) => el.defaultValue);
     // Loan: a typical new car loan (US averages, Q3 2026)
     const loanDefaults = new Map([[loanEl, '45000'], [aprEl, '7'], [termEl, '6'], [refiTermEl, '6']]);
@@ -2088,7 +2195,7 @@
       if (loanMode) { p.set('type', 'loan'); p.delete('down'); } else { p.delete('type'); p.set('down', downPaid()); }
       p.delete('price'); // = loan + down
       for (const [key, el] of urlOptional) {
-        if (loanMode && growthInputs.includes(el)) p.delete(key); // not shown
+        if (loanMode && (growthInputs.includes(el) || recastInputs.includes(el))) p.delete(key); // not shown
         else if (followers.has(el) ? !followers.get(el).custom : el.value === el.defaultValue) p.delete(key);
         else p.set(key, el.value);
       }
@@ -2110,6 +2217,7 @@
       update();
     };
     showAvgEl.onchange = () => { syncUrl(); update(); };
+    recastInputs.forEach((el) => (el.oninput = () => { syncUrl(); renderRecast(); }));
     [refiAfterEl, refiAprEl, refiTermEl, refiCostsEl].forEach((el) => (el.oninput = () => { syncUrl(); renderRefi(); }));
     growthInputs.forEach((el) => (el.oninput = () => {
       if (followers.has(el)) followers.get(el).custom = el.value !== '';
@@ -2126,6 +2234,7 @@
       update();
     };
     // Open what the link sets
+    document.getElementById('recastBox').open = ['recast_after', 'recast_amount', 'recast_fee'].some((key) => params.has(key));
     document.getElementById('refiBox').open = ['refi_after', 'refi_apr', 'refi_term', 'refi_costs'].some((key) => params.has(key));
     document.getElementById('growthBox').open = ['invest', 'invest_apr', 'home', 'home_growth'].some((key) => params.has(key));
     renderMore(num(otherEl) > 0 || num(extraMoEl) > 0);
