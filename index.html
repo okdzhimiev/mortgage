@@ -83,6 +83,22 @@
     #resetBtn:hover {
       color: #1e40af;
     }
+    .share-note {
+      margin: -0.5rem 0 1rem;
+      font-size: 0.85rem;
+      color: #6b7280;
+    }
+    .share-note b {
+      display: inline-block;
+      width: 1.15rem;
+      margin-right: 0.2rem;
+      border-radius: 50%;
+      background: #fcd34d;
+      color: #78350f;
+      font-size: 0.8rem;
+      line-height: 1.15rem;
+      text-align: center;
+    }
     /* Mortgage / Loan switch */
     .mode {
       display: flex;
@@ -728,6 +744,7 @@
       <label title="Car, personal, student… any loan with fixed monthly payments"><input type="radio" name="mode" value="loan"><span>Loan</span></label>
     </fieldset>
   </header>
+  <p class="share-note"><b aria-hidden="true">!</b> The page link changes as you type and contains your numbers. Check it before you share it.</p>
 
   <div class="panels">
   <table class="tbl main-in">
@@ -767,7 +784,7 @@
 
   <div class="results">
   <dl class="stats">
-    <div title="Regular payment: principal + interest. After the recasts, if any"><dt>Monthly payment</dt><dd id="statPay"></dd><dd class="sub" id="statPaySub"></dd></div>
+    <div title="Everything paid each month: principal + interest, plus the monthly extra and other costs if set. After the recasts, if any"><dt>Monthly payment</dt><dd id="statPay"></dd><dd class="sub" id="statPaySub"></dd></div>
     <div><dt>Total interest</dt><dd id="statIntr"></dd><dd class="sub better" id="statIntrSub"></dd></div>
     <div title="Every payment until payoff, with extras and other costs if set. For a home, plus the down payment"><dt id="costLbl">Total cost</dt><dd id="statCost"></dd><dd class="sub" id="statCostSub"></dd></div>
     <div><dt>Paid off in</dt><dd id="statTime"></dd><dd class="sub better" id="statTimeSub"></dd></div>
@@ -953,13 +970,14 @@
     </div>
     <div class="qa">
       <h3>Is my data private?</h3>
-      <p>Yes. Everything is calculated in your browser. Nothing you enter is sent anywhere, and the page uses no cookies. Your inputs, extra payments included, are kept in the page link, so you can bookmark or share a scenario.</p>
+      <p>Yes. Everything is calculated in your browser. The numbers you enter are not sent anywhere, and the page uses no cookies. Visits are counted with Cloudflare Web Analytics, which doesn't get your numbers.</p>
+      <p>Your inputs, extra payments included, are kept in the page link, after the <code>#</code>, a part that browsers don't send to the website. You can bookmark the link or share a scenario, but anyone who gets the link can see the numbers in it, so check it before you share it. To share the calculator without your numbers, use <a href="https://mortgagestrats.com/">mortgagestrats.com</a>.</p>
     </div>
   </section>
 
   <footer>
     &copy; 2026 Oleg Dzhimiev &middot; <a href="https://github.com/okdzhimiev/mortgage/blob/master/LICENSE">AGPL-3.0-or-later</a>
-    <br>Estimates only, not financial advice. &middot; v2026.12.15
+    <br>Estimates only, not financial advice. &middot; v2026.12.16
   </footer>
 
   <script type="module">
@@ -1011,9 +1029,12 @@
     let chartYTotal = 0;    // y of the P&I + other costs line (same as chartYMonthly without other costs)
     let chartPayY = null;   // month index -> y of the dashed payment line (null past the last payment)
     let chartAvgY = null;   // month index -> y of the average-loss line (null past the last payment)
-    // Average-loss (interest + other costs) curve is opt-in: a checkbox, kept in the URL as ?avg (a bare flag; avg=0 or avg=false turns it off)
+    // The inputs are kept in the URL after the #, a part browsers don't send to the server.
+    // Older links have them after a ? instead: still read, then moved to the # (at the end of the script)
+    const params = new URLSearchParams(location.hash.length > 1 ? location.hash.slice(1) : location.search);
+    // Average-loss (interest + other costs) curve is opt-in: a checkbox, kept in the URL as #avg (a bare flag; avg=0 or avg=false turns it off)
     const showAvgEl = document.getElementById('showAvg');
-    showAvgEl.checked = ((v) => v !== null && !['0', 'false'].includes(v))(new URLSearchParams(location.search).get('avg'));
+    showAvgEl.checked = ((v) => v !== null && !['0', 'false'].includes(v))(params.get('avg'));
 
     function getInputs() {
       return {
@@ -1703,20 +1724,21 @@
       const otherTotal = otherCost * result.schedule.filter((m) => m.payment > 0.005).length;
       paidTblEl.hidden = currentPayment <= 0;
       [principalPaid, interestPaid, remBal, remIntr].forEach((v, k) => (paidTblEl.querySelectorAll('.val')[k].textContent = formatter.format(v)));
-      // Key numbers: the regular payment after all recasts, interest over the whole loan, time left from the current payment
+      // Key numbers: the total monthly payment (with the extra and other costs) after all recasts, interest over the whole loan, time left from the current payment
       const payoff = result.startBalance <= 1e-6 ? 0 : result.payoffMonth;
       const level = payoff > 0 ? result.schedule[payoff - 1].level : 0;
       const saved = base.totalInterest - result.totalInterest;
       const early = numPayments - payoff;
+      const plus = payoff > 0 ? [[inputs.extraMo, 'extra'], [otherCost, 'other']].filter(([v]) => v > 0) : [];
+      const plusTotal = plus.reduce((sum, [v]) => sum + v, 0);
       const paySub = [];
       if (Math.abs(level - result.monthlyPayment) > 0.005) {
         const from = result.schedule.findIndex((m) => Math.abs(m.level - level) < 0.005) + 1; // first payment at this level
         if (from > currentPayment + 1) paySub.push(`from payment #${from}`);
-        paySub.push(`was ${formatter.format(result.monthlyPayment)}`);
+        paySub.push(`was ${formatter.format(result.monthlyPayment + plusTotal)}`);
       }
-      const plus = [[inputs.extraMo, 'extra'], [otherCost, 'other']].filter(([v]) => v > 0).map(([v, name]) => `${formatter.format(v)} ${name}`);
-      if (plus.length) paySub.push(`plus ${plus.join(' and ')}`);
-      statEls.Pay.textContent = formatter.format(level);
+      if (plus.length) paySub.push([[level, 'P+I'], ...plus].map(([v, name]) => `${formatter.format(v)} ${name}`).join(' + '));
+      statEls.Pay.textContent = formatter.format(level + plusTotal);
       statEls.PaySub.textContent = paySub.join(', ');
       statEls.Intr.textContent = formatter.format(result.totalInterest);
       statEls.IntrSub.textContent = saved > 0.005 ? `${formatter.format(saved)} saved` : '';
@@ -2106,16 +2128,15 @@
       console.groupEnd();
     };
 
-    // Major inputs <-> URL, e.g. ?loan=806500&apr=6.624&term=30&other_costs=450
+    // Major inputs <-> URL, e.g. #loan=806500&apr=6.624&term=30&other_costs=450
     const urlInputs = [['loan', loanEl], ['apr', aprEl], ['term', termEl], ['other_costs', otherEl], ['extra_monthly', extraMoEl]];
     // Optional inputs: only added to the URL once changed from their defaults
     const urlOptional = ['invest', 'invest_apr', 'home', 'home_growth'].map((key, k) => [key, growthInputs[k]])
       .concat([['recast_after', recastAfterEl], ['recast_amount', recastAmountEl], ['recast_fee', recastFeeEl]])
       .concat([['refi_after', refiAfterEl], ['refi_apr', refiAprEl], ['refi_term', refiTermEl], ['refi_costs', refiCostsEl]]);
-    const params = new URLSearchParams(location.search);
 
     // --- Mortgage or other loan ---
-    // Each side keeps its own numbers while the page is open; the URL holds the one shown (?type=loan for a loan)
+    // Each side keeps its own numbers while the page is open; the URL holds the one shown (type=loan for a loan)
     const modeFields = [priceEl, downEl, downPctEl, loanEl, aprEl, termEl, paymentNumEl, extraMoEl, otherEl, ...recastInputs, refiAfterEl, refiAprEl, refiTermEl, refiCostsEl];
     const mortgageDefaults = modeFields.map((el) => el.defaultValue);
     // Loan: a typical new car loan (US averages, Q3 2026)
@@ -2217,14 +2238,14 @@
       for (const [el, f] of followers) if (!f.custom) el.value = f.source();
     }
     syncGrowth();
-    // One-off payments: ?extra=12-10000_24-5000r is $10,000 after payment #12 and $5,000 after #24 with a recast.
+    // One-off payments: extra=12-10000_24-5000r is $10,000 after payment #12 and $5,000 after #24 with a recast.
     // Only characters that are not percent-encoded, to keep links short. Entries that don't parse are skipped.
     const eventsToUrl = () => events.map((ev) => `${ev.after}-${ev.amount}${ev.recast ? 'r' : ''}`).join('_');
     const eventsFromUrl = (text) => text.split('_')
       .map((entry) => /^(\d{1,4})-(\d{1,12}(?:\.\d+)?)(r?)$/.exec(entry.trim()))
       .filter(Boolean)
       .map(([, after, amount, recast]) => ({ after: Number(after), amount: Number(amount), recast: recast === 'r' && !loanMode }));
-    // Current payment # typed in: ?paid=36. With an "f" (36f) the number shown has since followed a later one-off payment
+    // Current payment # typed in: paid=36. With an "f" (36f) the number shown has since followed a later one-off payment
     function paidToUrl() {
       if (followEvents) return typedPayment > 0 ? typedPayment + (events.some((ev) => ev.after > typedPayment) ? 'f' : '') : '';
       return typedPayment > 0 || events.length ? String(typedPayment) : '';
@@ -2237,22 +2258,17 @@
       paymentNumEl.value = typedPayment;
     }
     function syncUrl() {
-      const p = new URLSearchParams(location.search);
+      const p = new URLSearchParams();
+      if (loanMode) p.set('type', 'loan');
       for (const [key, el] of urlInputs) p.set(key, el.value);
-      if (loanMode) { p.set('type', 'loan'); p.delete('down'); } else { p.delete('type'); p.set('down', downPaid()); }
-      p.delete('price'); // = loan + down
+      if (!loanMode) p.set('down', downPaid()); // the price is loan + down
       for (const [key, el] of urlOptional) {
-        if (loanMode && (growthInputs.includes(el) || recastInputs.includes(el))) p.delete(key); // not shown
-        else if (followers.has(el) ? !followers.get(el).custom : el.value === el.defaultValue) p.delete(key);
-        else p.set(key, el.value);
+        if (loanMode && (growthInputs.includes(el) || recastInputs.includes(el))) continue; // not shown
+        if (followers.has(el) ? followers.get(el).custom : el.value !== el.defaultValue) p.set(key, el.value);
       }
-      for (const [key, v] of [['extra', eventsToUrl()], ['paid', paidToUrl()]]) {
-        if (v) p.set(key, v); else p.delete(key);
-      }
-      if (showAvgEl.checked) p.set('avg', ''); else p.delete('avg');
-      // URLSearchParams writes a bare flag as "avg="; keep it bare
-      const q = p.toString().replace(/(^|&)avg=(?=&|$)/, '$1avg');
-      history.replaceState(null, '', `${location.pathname}?${q}${location.hash}`);
+      for (const [key, v] of [['extra', eventsToUrl()], ['paid', paidToUrl()]]) if (v) p.set(key, v);
+      // A bare flag: URLSearchParams would write it as "avg="
+      history.replaceState(null, '', `${location.pathname}#${p}${showAvgEl.checked ? '&avg' : ''}`);
     }
     [priceEl, downEl, downPctEl, loanEl].forEach((el) => {
       el.oninput = () => { if (!loanMode) { syncLoan(el); syncGrowth(); } syncUrl(); update(); };
@@ -2277,8 +2293,8 @@
     }));
     for (const el of followers.keys()) el.onchange = () => { syncGrowth(); renderGrowth(); }; // left empty: back to following
     addEventEl.onclick = () => {
-      // First entry starts at the current payment, each next one a month after the entry above it
-      const after = events.length ? events[events.length - 1].after + 1 : Math.max(0, parseInt(paymentNumEl.value) || 0);
+      // First entry starts at the current payment, each next one a month after it: the number typed in, or else the latest entry
+      const after = Math.max(0, parseInt(paymentNumEl.value) || 0) + (events.length ? 1 : 0);
       events.push({ after, amount: 10000, recast: false });
       followEvents = true;
       syncUrl();
@@ -2288,8 +2304,10 @@
     // Reset: open the page without parameters. A normal navigation, so Back returns to the numbers in the URL
     document.getElementById('resetBtn').onclick = () => {
       syncUrl();
-      location.assign(location.pathname + (loanMode ? '?type=loan' : ''));
+      location.assign(location.pathname + (loanMode ? '#type=loan' : ''));
     };
+    // Another link opened in this tab, Back, or the # edited by hand: the browser doesn't reload for these by itself
+    window.addEventListener('hashchange', () => location.reload());
     // Open what the link sets
     document.getElementById('recastBox').open = ['recast_after', 'recast_amount', 'recast_fee'].some((key) => params.has(key));
     document.getElementById('refiBox').open = ['refi_after', 'refi_apr', 'refi_term', 'refi_costs'].some((key) => params.has(key));
@@ -2297,6 +2315,9 @@
     renderMore(num(otherEl) > 0 || num(extraMoEl) > 0);
     renderEventRows();
     update();
+    // Older ? link: move the numbers to the #, so that they are not sent again on reload or from a bookmark
+    if (['type', 'price', 'down', 'extra', 'paid', 'avg', ...[...urlInputs, ...urlOptional].map(([key]) => key)]
+      .some((key) => new URLSearchParams(location.search).has(key))) syncUrl();
   </script>
 </body>
 </html>
