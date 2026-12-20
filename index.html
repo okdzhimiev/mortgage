@@ -584,11 +584,11 @@
       margin-right: 0.4rem;
       vertical-align: middle;
     }
-    #refiWarn {
+    #recastWarn, #refiWarn {
       color: #b91c1c;
       font-weight: 600;
     }
-    #refiWarn:empty { display: none; }
+    :is(#recastWarn, #refiWarn):empty { display: none; }
     .growth .dbl {
       display: block;
       line-height: 1.3;
@@ -879,6 +879,7 @@
       </div>
     </div>
     <div class="note" id="recastNote"></div>
+    <div class="note" id="recastWarn"></div>
   </details>
 
   <details class="growth" id="refiBox">
@@ -1814,10 +1815,11 @@
     const recastInputs = [recastAfterEl, recastAmountEl, recastFeeEl];
     const recastOutEl = document.getElementById('recastOut');
     const recastNoteEl = document.getElementById('recastNote');
+    const recastWarnEl = document.getElementById('recastWarn');
 
     function renderRecast() {
       recastOutEl.hidden = true;
-      recastNoteEl.textContent = '';
+      recastNoteEl.textContent = recastWarnEl.textContent = '';
       recastAfterEl.placeholder = '';
       if (!currentResult || loanMode) return;
       const inputs = getInputs();
@@ -1869,6 +1871,11 @@
         parts.push('Extra payments already planned count in all columns');
       }
       recastNoteEl.textContent = parts.join(' · ');
+      // After earlier extra payments a recast stretches the loan back to its original payoff date
+      const longer = both.months - keep.months;
+      if (drop > 0.005 && net < -0.005) {
+        recastWarnEl.textContent = `Lower payment, higher total cost: ${money(drop)} less a month, but ${money(-net)} more in total${longer > 0 ? ` and ${time(longer)} longer to pay` : ''}`;
+      }
       recastOutEl.hidden = false;
     }
 
