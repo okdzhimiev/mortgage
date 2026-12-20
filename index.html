@@ -573,6 +573,7 @@
       margin-bottom: 0.75rem;
     }
     .growth summary small {
+      display: inline-block; /* wraps as a whole on phones */
       margin-left: 0.5rem;
       font-size: 0.9rem;
       color: #6b7280;
@@ -849,7 +850,7 @@
   </section>
 
   <details class="growth mort" id="recastBox">
-    <summary><h3>Recast Estimate</h3><small>Lower payment?</small></summary>
+    <summary><h3>Recast Estimate</h3><small>Lower payment, higher cost?</small></summary>
     <div class="panels">
       <table class="tbl">
         <tr>
@@ -883,7 +884,7 @@
   </details>
 
   <details class="growth" id="refiBox">
-    <summary><h3>Refinance Estimate</h3><small>Lower rate?</small></summary>
+    <summary><h3>Refinance Estimate</h3><small>Lower rate, higher cost?</small></summary>
     <div class="panels">
       <table class="tbl">
         <tr>
