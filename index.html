@@ -788,7 +788,7 @@
       <td><input type="number" inputmode="decimal" id="loan" min="0" max="2000000" step="1000" value="100000"></td>
     </tr>
     <tr>
-      <td><label for="apr">APR (%)</label>
+      <td><label for="apr" title="The rate on your loan statement, not the APR from your loan documents, which also counts fees">Interest Rate (%)</label>
         <small class="apy" id="apyNote"></small></td>
       <td><input type="number" inputmode="decimal" id="apr" min="0" max="20" step="0.001" value="7.0"></td>
     </tr>
@@ -901,7 +901,7 @@
           <td><input type="number" inputmode="numeric" id="refiAfter" min="0" step="1"></td>
         </tr>
         <tr>
-          <td><label for="refiApr" title="APR of the new loan. While empty: 1% below the current APR">New APR (%)</label></td>
+          <td><label for="refiApr" title="Interest rate of the new loan. While empty: 1% below the current rate">New Interest Rate (%)</label></td>
           <td><input type="number" inputmode="decimal" id="refiApr" min="0" max="20" step="0.001"></td>
         </tr>
         <tr>
@@ -939,7 +939,7 @@
           <td><input type="number" inputmode="decimal" id="invest" min="0" step="1000" value="25000"></td>
         </tr>
         <tr>
-          <td><label for="investRate" title="Annual percentage yield: what the investment grows by each year. Follows the APY equivalent to the loan's APR until you enter your own; clear it to follow again">Investment APY (%)</label>
+          <td><label for="investRate" title="Annual percentage yield: what the investment grows by each year. Follows the APY equivalent to the loan's interest rate until you enter your own; clear it to follow again">Investment APY (%)</label>
             <small class="dbl" id="investDbl"></small></td>
           <td><input type="number" id="investRate" min="-99" step="0.01" value="7.23"></td>
         </tr>
@@ -967,7 +967,7 @@
 
   <section class="about">
     <h2>About this mortgage calculator</h2>
-    <p>Enter the home price and down payment, or just the loan amount, with the APR and term to see the monthly payment and how each payment splits between interest and principal over the life of the loan. Set the current payment number to see what you have paid so far and what is left.</p>
+    <p>Enter the home price and down payment, or just the loan amount, with the interest rate and term to see the monthly payment and how each payment splits between interest and principal over the life of the loan. Set the current payment number to see what you have paid so far and what is left.</p>
 
     <div class="qa">
       <h3>Best mortgage strategies?</h3>
@@ -993,22 +993,22 @@
     </div>
     <div class="qa">
       <h3>What is a recast?</h3>
-      <p>Lower monthly payment | Same original term | Same APR</p>
+      <p>Lower monthly payment | Same original term | Same rate</p>
       <p>A recast re-amortizes the remaining balance over the original term after a lump-sum payment. The payoff date stays the same and the monthly payment goes down. Servicers usually charge a small fee, and not every loan can be recast.</p>
       <p>The <em>Recast Estimate</em> section compares it with keeping the loan as is, and with paying the same lump sum without a recast, which saves more interest but leaves the payment as it was. To add a recast to your plan and see it in the chart, tick <em>Recast</em> on a one-off payment.</p>
     </div>
     <div class="qa">
       <h3>What is a refinance?</h3>
-      <p>Lower or higher monthly payment | New full term | New APR</p>
-      <p>A refinance replaces your mortgage with a new one, usually to get a lower APR or a different term. Unlike a recast, it changes the rate and comes with closing costs, typically a few percent of the loan. It breaks even once the interest saved covers those costs.</p>
+      <p>Lower or higher monthly payment | New full term | New rate</p>
+      <p>A refinance replaces your mortgage with a new one, usually to get a lower interest rate or a different term. Unlike a recast, it changes the rate and comes with closing costs, typically a few percent of the loan. It breaks even once the interest saved covers those costs.</p>
       <p><strong>A refinance can lower the monthly payment and still raise the total cost.</strong> Starting a new 30 years spreads the balance over more payments, so part of the &ldquo;monthly savings&rdquo; is just a longer loan. Compare <em>Total Left to Pay</em>, not only the monthly payment.</p>
-      <p>To try it here, enter the new APR, term and closing costs in the <em>Refinance Estimate</em> section. Until you enter your own, the refinance comes after the current payment, at an APR 1% lower.</p>
+      <p>To try it here, enter the new interest rate, term and closing costs in the <em>Refinance Estimate</em> section. Until you enter your own, the refinance comes after the current payment, at a rate 1% lower.</p>
     </div>
     <div class="qa">
       <h3>How is the equivalent investment APY calculated?</h3>
-      <p>An APY includes compounding, whether the bank adds interest daily, monthly or yearly. A loan&rsquo;s APR does not: interest is charged monthly, at 1/12 of the APR. To compare the two, compound the monthly rate 12 times:</p>
-      <p><strong>APY = (1 + APR / 12)<sup>12</sup> &minus; 1</strong></p>
-      <p>For a 7% APR: (1 + 0.07 / 12)<sup>12</sup> &minus; 1 = 7.23%. Paying extra principal saves as much as the same money would earn in an investment with this APY, if you keep the loan until it is paid off. Taxes are not counted.</p>
+      <p>An APY includes compounding, whether the bank adds interest daily, monthly or yearly. A loan&rsquo;s interest rate does not: interest is charged monthly, at 1/12 of the rate. To compare the two, compound the monthly rate 12 times:</p>
+      <p><strong>APY = (1 + rate / 12)<sup>12</sup> &minus; 1</strong></p>
+      <p>For a 7% interest rate: (1 + 0.07 / 12)<sup>12</sup> &minus; 1 = 7.23%. Paying extra principal saves as much as the same money would earn in an investment with this APY, if you keep the loan until it is paid off. Taxes are not counted.</p>
     </div>
     <div class="qa">
       <h3>Is my data private?</h3>
@@ -1733,7 +1733,7 @@
       document.getElementById('apyNote').textContent = inputs.apr > 0 ? `Equivalent APY: ${aprToApy()}%` : '';
       if (!result) {
         errorEl.style.display = "block";
-        errorEl.textContent = "Invalid inputs (loan > $0, APR ≥ 0%, term ≥ 1 year)";
+        errorEl.textContent = "Invalid inputs (loan > $0, interest rate ≥ 0%, term ≥ 1 year)";
         chartEl.innerHTML = "";
         currentResult = null;
         resetChartNote();
@@ -1914,7 +1914,7 @@
       const inputs = getInputs();
       const { schedule, startBalance, payoffMonth } = currentResult;
       const now = typedPayment;
-      // Left empty, the fields follow the main inputs: the current payment #, and 1% off the APR
+      // Left empty, the fields follow the main inputs: the current payment #, and 1% off the interest rate
       const defaultAfter = Math.max(now, parseInt(paymentNumEl.value) || 0);
       const defaultApr = Math.round(Math.max(0, inputs.apr - 1) * 1000) / 1000;
       refiAprEl.placeholder = defaultApr;
@@ -1938,7 +1938,7 @@
         events: inputs.events.filter((ev) => ev.after > done).map((ev) => ({ ...ev, after: ev.after - done })),
       });
       if (!refi) {
-        refiNoteEl.textContent = 'Enter a valid APR and a term of at least 1 year';
+        refiNoteEl.textContent = 'Enter a valid interest rate and a term of at least 1 year';
         return;
       }
       const costs = refiCostsEl.value === '' ? defaultCosts : Math.max(0, parseFloat(refiCostsEl.value) || 0);
@@ -2284,11 +2284,11 @@
     } else {
       syncLoan(loanEl);
     }
-    // What an investment has to earn a year to match paying the loan down: the APR compounded monthly, 2 decimals
+    // What an investment has to earn a year to match paying the loan down: the interest rate compounded monthly, 2 decimals
     function aprToApy() { return cents((Math.pow(1 + num(aprEl) / 1200, 12) - 1) * 100); }
     const downPaid = () => Math.min(num(priceEl), num(downEl));
     // Starting values of the investment comparison: the money invested follows the down payment, its APY
-    // the loan's APR, the home price the price above, each until the user (or the URL) gives its own
+    // the loan's interest rate, the home price the price above, each until the user (or the URL) gives its own
     const followers = new Map([['invest', 'invest', downPaid], ['investRate', 'invest_apr', aprToApy], ['home', 'home', () => num(priceEl)]].map(([id, key, source]) =>
       [document.getElementById(id), { source, custom: Number.isFinite(parseFloat(params.get(key))) }]));
     function syncGrowth() {
