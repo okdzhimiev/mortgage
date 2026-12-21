@@ -167,6 +167,15 @@
     .about p {
       margin-bottom: 0.5rem;
     }
+    /* The one line to remember, highlighted like a marker */
+    .about mark {
+      background: #fef3c7;
+      color: inherit;
+      padding: 0.1em 0.2em;
+      border-radius: 3px;
+      -webkit-box-decoration-break: clone;
+      box-decoration-break: clone;
+    }
     .about ol {
       padding-left: 1.5rem;
       margin-bottom: 0.5rem;
@@ -961,16 +970,22 @@
     <p>Enter the home price and down payment, or just the loan amount, with the APR and term to see the monthly payment and how each payment splits between interest and principal over the life of the loan. Set the current payment number to see what you have paid so far and what is left.</p>
 
     <div class="qa">
-      <h3>Can I use it for a car or personal loan?</h3>
-      <p>Yes. Switch to <em>Loan</em> at the top: it works the same way for any loan with fixed monthly payments, without the home price, down payment and recasts. Each side keeps its own numbers while the page is open.</p>
-    </div>
-    <div class="qa">
       <h3>Best mortgage strategies?</h3>
       <p>Intuitively:</p>
       <ol>
         <li><strong>Pay as much as you can, as early as you can.</strong></li>
         <li><strong>If an investment&rsquo;s APY is higher than the loan&rsquo;s equivalent APY - consider investing.</strong></li>
       </ol>
+    </div>
+    <div class="qa">
+      <h3>What does the chart show?</h3>
+      <p>The purpose of the chart is to illustrate how much an upfront payment can save on the cost of the loan (total interest).</p>
+      <p>Every monthly payment is part principal and part interest. <mark>The core idea is that if you pay next month&rsquo;s principal early, you save next month&rsquo;s interest, and your loan is paid off a month sooner.</mark></p>
+      <p>Hover over or tap any month on the chart to see how much you&rsquo;d need to pay today to get there, and how much interest that would save.</p>
+    </div>
+    <div class="qa">
+      <h3>Can I use it for a car or personal loan?</h3>
+      <p>Yes. Switch to <em>Loan</em> at the top: it works the same way for any loan with fixed monthly payments, without the home price, down payment and recasts. Each side keeps its own numbers while the page is open.</p>
     </div>
     <div class="qa">
       <h3>How much do extra principal payments save?</h3>
@@ -1004,7 +1019,7 @@
 
   <footer>
     &copy; 2026 Oleg Dzhimiev &middot; <a href="https://github.com/okdzhimiev/mortgage/blob/master/LICENSE">AGPL-3.0-or-later</a>
-    <br>Estimates only, not financial advice. &middot; v2026.12.20
+    <br>Estimates only, not financial advice. &middot; v2026.12.21
   </footer>
 
   <script type="module">
