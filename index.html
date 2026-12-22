@@ -764,13 +764,13 @@
 <body>
   <header>
     <h1 id="pageTitle">Mortgage Calculator</h1>
-    <button type="button" id="resetBtn" title="Clear everything, one-off payments included, and start from the default numbers. The browser's Back button brings yours back">Reset</button>
+    <button type="button" id="resetBtn" title="Clear everything, one-off payments included, and start from the default numbers">Reset</button>
     <fieldset class="mode" aria-label="Loan type">
       <label><input type="radio" name="mode" value="mortgage" checked><span>Mortgage</span></label>
       <label title="Car, personal, student… any loan with fixed monthly payments"><input type="radio" name="mode" value="loan"><span>Loan</span></label>
     </fieldset>
   </header>
-  <p class="share-note"><b aria-hidden="true">!</b> The page url changes as you type and contains your input. Check it before sharing or use the <a href="index.html">clean link</a>.</p>
+  <p class="share-note"><b aria-hidden="true">!</b> Your progress is only saved in this browser. However, it can be shared via <a id="shareLink" href="index.html" title="Contains the numbers shown, extra payments included: anyone who gets the link can see them">this link</a>.</p>
 
   <div class="panels">
   <table class="tbl main-in">
@@ -1020,7 +1020,8 @@
     <div class="qa">
       <h3>Is my data private?</h3>
       <p>Yes. Everything is calculated in your browser. The numbers you enter are not sent anywhere, and the page uses no cookies. Visits are counted with Cloudflare Web Analytics, which doesn't get your numbers.</p>
-      <p>Your inputs, extra payments included, are kept in the page link, after the <code>#</code>, a part that browsers don't send to the website. You can bookmark the link or share a scenario, but anyone who gets the link can see the numbers in it, so check it before you share it. To share the calculator without your numbers, use <a href="https://mortgagestrats.com/">mortgagestrats.com</a>.</p>
+      <p>Your inputs, extra payments included, are saved in this browser (its local storage), so they are here when you come back. Anyone who uses the same browser can see them; <em>Reset</em> deletes them.</p>
+      <p>To share a scenario or open it on another device, copy the link under the title. The numbers are in it after the <code>#</code>, a part that browsers don't send to the website, but anyone who gets the link can see them. Opening such a link replaces the numbers saved in that browser.</p>
     </div>
   </section>
 
@@ -1078,12 +1079,8 @@
     let chartYTotal = 0;    // y of the P&I + other costs line (same as chartYMonthly without other costs)
     let chartPayY = null;   // month index -> y of the dashed payment line (null past the last payment)
     let chartAvgY = null;   // month index -> y of the average-loss line (null past the last payment)
-    // The inputs are kept in the URL after the #, a part browsers don't send to the server.
-    // Older links have them after a ? instead: still read, then moved to the # (at the end of the script)
-    const params = new URLSearchParams(location.hash.length > 1 ? location.hash.slice(1) : location.search);
-    // Average-loss (interest + other costs) curve is opt-in: a checkbox, kept in the URL as #avg (a bare flag; avg=0 or avg=false turns it off)
+    // Average-loss (interest + other costs) curve is opt-in: a checkbox
     const showAvgEl = document.getElementById('showAvg');
-    showAvgEl.checked = ((v) => v !== null && !['0', 'false'].includes(v))(params.get('avg'));
 
     function getInputs() {
       return {
@@ -1115,10 +1112,10 @@
           `<td class="mort"><input type="checkbox" class="ev-recast"${ev.recast ? ' checked' : ''}><span class="ev-drop" title="Change in the monthly payment"></span></td>` +
           `<td class="val ev-saved"></td>` +
           `<td><button type="button" class="ev-del" title="Remove">✕</button></td>`;
-        tr.querySelector('.ev-after').oninput = (e) => { ev.after = Math.max(0, parseInt(e.target.value) || 0); followEvents = true; syncUrl(); update(); };
-        tr.querySelector('.ev-amount').oninput = (e) => { ev.amount = Math.max(0, parseFloat(e.target.value) || 0); syncUrl(); update(); };
-        tr.querySelector('.ev-recast').onchange = (e) => { ev.recast = e.target.checked; syncUrl(); update(); };
-        tr.querySelector('.ev-del').onclick = () => { events.splice(k, 1); followEvents = true; syncUrl(); renderEventRows(); update(); };
+        tr.querySelector('.ev-after').oninput = (e) => { ev.after = Math.max(0, parseInt(e.target.value) || 0); followEvents = true; saveNumbers(); update(); };
+        tr.querySelector('.ev-amount').oninput = (e) => { ev.amount = Math.max(0, parseFloat(e.target.value) || 0); saveNumbers(); update(); };
+        tr.querySelector('.ev-recast').onchange = (e) => { ev.recast = e.target.checked; saveNumbers(); update(); };
+        tr.querySelector('.ev-del').onclick = () => { events.splice(k, 1); followEvents = true; saveNumbers(); renderEventRows(); update(); };
         eventRowsEl.appendChild(tr);
       });
     }
@@ -2190,20 +2187,20 @@
       console.groupEnd();
     };
 
-    // Major inputs <-> URL, e.g. #loan=806500&apr=6.624&term=30&other_costs=450
+    // Major inputs <-> link, e.g. #loan=806500&apr=6.624&term=30&other_costs=450
     const urlInputs = [['loan', loanEl], ['apr', aprEl], ['term', termEl], ['other_costs', otherEl], ['extra_monthly', extraMoEl]];
-    // Optional inputs: only added to the URL once changed from their defaults
+    // Optional inputs: only added to the link once changed from their defaults
     const urlOptional = ['invest', 'invest_apr', 'home', 'home_growth'].map((key, k) => [key, growthInputs[k]])
       .concat([['recast_after', recastAfterEl], ['recast_amount', recastAmountEl], ['recast_fee', recastFeeEl]])
       .concat([['refi_after', refiAfterEl], ['refi_apr', refiAprEl], ['refi_term', refiTermEl], ['refi_costs', refiCostsEl]]);
 
     // --- Mortgage or other loan ---
-    // Each side keeps its own numbers while the page is open; the URL holds the one shown (type=loan for a loan)
+    // Each side keeps its own numbers; a link holds the one shown (type=loan for a loan)
     const modeFields = [priceEl, downEl, downPctEl, loanEl, aprEl, termEl, paymentNumEl, extraMoEl, otherEl, ...recastInputs, refiAfterEl, refiAprEl, refiTermEl, refiCostsEl];
     const mortgageDefaults = modeFields.map((el) => el.defaultValue);
     // Loan: a typical new car loan (US averages, Q3 2026)
     const loanDefaults = new Map([[loanEl, '45000'], [aprEl, '7'], [termEl, '6'], [refiTermEl, '6']]);
-    const savedModes = {};
+    let savedModes = {}; // numbers of each side, written like a link; the side shown is only up to date after a switch
     const mortgageTitle = document.title, loanLblTitle = document.getElementById('loanLbl').title;
     function setMode(loan) {
       loanMode = loan;
@@ -2216,28 +2213,17 @@
         el.defaultValue = (loan && loanDefaults.get(el)) || mortgageDefaults[k];
         el.value = el.defaultValue;
       });
+      growthInputs.forEach((el) => (el.value = el.defaultValue));
     }
+    const modeName = () => (loanMode ? 'loan' : 'mortgage');
     modeEls.forEach((el) => (el.onchange = () => {
-      savedModes[loanMode] = { values: modeFields.map((f) => f.value), events, downPct, typedPayment, followEvents };
-      setMode(el.value === 'loan');
-      const was = savedModes[loanMode];
-      if (was) modeFields.forEach((f, k) => (f.value = was.values[k]));
-      events = was ? was.events : [];
-      downPct = was ? was.downPct : 20;
-      typedPayment = was ? was.typedPayment : 0;
-      followEvents = was ? was.followEvents : true;
-      pmiNoteEl.hidden = !(num(loanEl) > 0 && num(priceEl) * 0.2 - num(downEl) > 1);
-      syncGrowth();
-      syncUrl();
+      savedModes[modeName()] = numbersToText();
+      loadNumbers(savedModes[el.value], el.value === 'loan');
+      saveNumbers();
       renderEventRows();
       update();
     }));
-    setMode(params.get('type') === 'loan');
 
-    for (const [key, el] of [...urlInputs, ...urlOptional]) {
-      const v = params.get(key);
-      if (v !== null && v.trim() !== '' && Number.isFinite(Number(v))) el.value = v;
-    }
     // Home price - down payment = loan. The down payment % stays put unless it is what's being edited:
     // a new price updates the loan, a new loan updates the price, a new down payment updates the loan.
     const num = (el) => Math.max(0, parseFloat(el.value) || 0);
@@ -2271,37 +2257,16 @@
       }
       pmiNoteEl.hidden = !(loan > 0 && price * 0.2 - down > 1);
     }
-    // The URL keeps loan and down; price = loan + down. Without down (older links): 20% down.
-    // ?price= works too, with or without down, when there is no loan.
-    const urlNum = (key) => {
-      const v = params.get(key);
-      return v !== null && v.trim() !== '' && Number(v) >= 0 && Number.isFinite(Number(v)) ? Number(v) : null;
-    };
-    const urlLoan = urlNum('loan'), urlPrice = urlNum('price'), urlDown = urlNum('down');
-    if (loanMode) {
-      // just the loan amount, already set
-    } else if (urlLoan === null && urlPrice !== null) {
-      priceEl.value = urlPrice;
-      if (urlDown !== null) downEl.value = urlDown;
-      syncLoan(urlDown !== null ? downEl : priceEl);
-    } else if (urlLoan !== null && urlDown !== null) {
-      priceEl.value = cents(urlLoan + urlDown);
-      downEl.value = urlDown;
-      syncLoan(downEl);
-    } else {
-      syncLoan(loanEl);
-    }
     // What an investment has to earn a year to match paying the loan down: the interest rate compounded monthly, 2 decimals
     function aprToApy() { return cents((Math.pow(1 + num(aprEl) / 1200, 12) - 1) * 100); }
     const downPaid = () => Math.min(num(priceEl), num(downEl));
     // Starting values of the investment comparison: the money invested follows the down payment, its APY
-    // the loan's interest rate, the home price the price above, each until the user (or the URL) gives its own
+    // the loan's interest rate, the home price the price above, each until the user (or a link) gives its own
     const followers = new Map([['invest', 'invest', downPaid], ['investRate', 'invest_apr', aprToApy], ['home', 'home', () => num(priceEl)]].map(([id, key, source]) =>
-      [document.getElementById(id), { source, custom: Number.isFinite(parseFloat(params.get(key))) }]));
+      [document.getElementById(id), { source, key, custom: false }]));
     function syncGrowth() {
       for (const [el, f] of followers) if (!f.custom) el.value = f.source();
     }
-    syncGrowth();
     // One-off payments: extra=12-10000_24-5000r is $10,000 after payment #12 and $5,000 after #24 with a recast.
     // Only characters that are not percent-encoded, to keep links short. Entries that don't parse are skipped.
     const eventsToUrl = () => events.map((ev) => `${ev.after}-${ev.amount}${ev.recast ? 'r' : ''}`).join('_');
@@ -2314,14 +2279,8 @@
       if (followEvents) return typedPayment > 0 ? typedPayment + (events.some((ev) => ev.after > typedPayment) ? 'f' : '') : '';
       return typedPayment > 0 || events.length ? String(typedPayment) : '';
     }
-    events = eventsFromUrl(params.get('extra') || '');
-    const urlPaid = /^(\d{1,4})(f?)$/.exec((params.get('paid') || '').trim());
-    if (urlPaid) {
-      typedPayment = Number(urlPaid[1]);
-      followEvents = urlPaid[2] === 'f';
-      paymentNumEl.value = typedPayment;
-    }
-    function syncUrl() {
+    // The numbers of the side shown, written like the part of a link after the #
+    function numbersToText() {
       const p = new URLSearchParams();
       if (loanMode) p.set('type', 'loan');
       for (const [key, el] of urlInputs) p.set(key, el.value);
@@ -2331,29 +2290,108 @@
         if (followers.has(el) ? followers.get(el).custom : el.value !== el.defaultValue) p.set(key, el.value);
       }
       for (const [key, v] of [['extra', eventsToUrl()], ['paid', paidToUrl()]]) if (v) p.set(key, v);
-      // A bare flag: URLSearchParams would write it as "avg="
-      history.replaceState(null, '', `${location.pathname}#${p}${showAvgEl.checked ? '&avg' : ''}`);
+      return p.toString();
+    }
+    // Fill in the inputs from such a text; what it leaves out gets the default number
+    function loadNumbers(text = '', loan = false) {
+      const p = new URLSearchParams(text);
+      const number = (key) => {
+        const v = p.get(key);
+        return v !== null && v.trim() !== '' && Number.isFinite(Number(v)) ? Number(v) : null;
+      };
+      setMode(loan);
+      for (const [key, el] of [...urlInputs, ...urlOptional]) if (number(key) !== null) el.value = p.get(key);
+      for (const f of followers.values()) f.custom = number(f.key) !== null;
+      // Links keep loan and down; price = loan + down. Without down (older links): 20% down.
+      // price= works too, with or without down, when there is no loan.
+      downPct = 20;
+      const [linkLoan, linkPrice, linkDown] = ['loan', 'price', 'down'].map(number).map((v) => (v >= 0 ? v : null));
+      if (loan) {
+        pmiNoteEl.hidden = true; // just the loan amount, already set
+      } else if (linkLoan === null && linkPrice !== null) {
+        priceEl.value = linkPrice;
+        if (linkDown !== null) downEl.value = linkDown;
+        syncLoan(linkDown !== null ? downEl : priceEl);
+      } else if (linkLoan !== null && linkDown !== null) {
+        priceEl.value = cents(linkLoan + linkDown);
+        downEl.value = linkDown;
+        syncLoan(downEl);
+      } else {
+        syncLoan(loanEl);
+      }
+      syncGrowth();
+      events = eventsFromUrl(p.get('extra') || '');
+      const paid = /^(\d{1,4})(f?)$/.exec((p.get('paid') || '').trim());
+      typedPayment = paid ? Number(paid[1]) : 0;
+      followEvents = !paid || paid[2] === 'f';
+      paymentNumEl.value = typedPayment;
+    }
+
+    // --- Saved numbers and shared links ---
+    // Your numbers are saved in the browser (localStorage). Opening a link with numbers after the # replaces them
+    const STORE_KEY = 'mortgagestrats';
+    const shareLinkEl = document.getElementById('shareLink');
+    const baseUrl = location.href.split(/[?#]/)[0];
+    // { mode: 'mortgage' or 'loan', avg: true/false, mortgage: numbers, loan: numbers }, or null
+    function readStore() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORE_KEY));
+        return saved && typeof saved === 'object' ? saved : null;
+      } catch { return null; }
+    }
+    function writeStore(state) {
+      try {
+        if (state) localStorage.setItem(STORE_KEY, JSON.stringify(state));
+        else localStorage.removeItem(STORE_KEY);
+      } catch { /* blocked or full: the numbers just aren't saved */ }
+    }
+    const getState = () => ({ ...savedModes, mode: modeName(), avg: showAvgEl.checked, [modeName()]: numbersToText() });
+    // The bare avg flag: URLSearchParams would write it as "avg="
+    function renderShareLink() {
+      shareLinkEl.href = `${baseUrl}#${numbersToText()}${showAvgEl.checked ? '&avg' : ''}`;
+    }
+
+    // Call after every change
+    function saveNumbers() {
+      writeStore(getState());
+      renderShareLink();
+    }
+    // Show a state: both sides, the average-loss checkbox, and open what it uses
+    function showState(state) {
+      const { mode, avg, mortgage, loan } = state || {};
+      savedModes = { mortgage, loan };
+      showAvgEl.checked = !!avg;
+      const text = mode === 'loan' ? loan : mortgage;
+      loadNumbers(text, mode === 'loan');
+      const p = new URLSearchParams(text);
+      for (const [id, keys] of [['recastBox', ['recast_after', 'recast_amount', 'recast_fee']], ['refiBox', ['refi_after', 'refi_apr', 'refi_term', 'refi_costs']], ['growthBox', ['invest', 'invest_apr', 'home', 'home_growth']]]) {
+        document.getElementById(id).open = keys.some((key) => p.has(key));
+      }
+      renderMore(num(otherEl) > 0 || num(extraMoEl) > 0);
+      renderShareLink();
+      renderEventRows();
+      update();
     }
     [priceEl, downEl, downPctEl, loanEl].forEach((el) => {
-      el.oninput = () => { if (!loanMode) { syncLoan(el); syncGrowth(); } syncUrl(); update(); };
+      el.oninput = () => { if (!loanMode) { syncLoan(el); syncGrowth(); } saveNumbers(); update(); };
     });
     // Done typing: tidy up an empty or too large down payment
     downEl.onchange = () => { downEl.value = downPaid(); };
     downPctEl.onchange = () => { downPctEl.value = cents(downPct); };
-    aprEl.oninput = () => { if (!loanMode) syncGrowth(); syncUrl(); update(); };
-    termEl.oninput = otherEl.oninput = extraMoEl.oninput = () => { syncUrl(); update(); };
+    aprEl.oninput = () => { if (!loanMode) syncGrowth(); saveNumbers(); update(); };
+    termEl.oninput = otherEl.oninput = extraMoEl.oninput = () => { saveNumbers(); update(); };
     paymentNumEl.oninput = () => {
       typedPayment = Math.max(0, parseInt(paymentNumEl.value) || 0);
       followEvents = false;
-      syncUrl();
+      saveNumbers();
       update();
     };
-    showAvgEl.onchange = () => { syncUrl(); update(); };
-    recastInputs.forEach((el) => (el.oninput = () => { syncUrl(); renderRecast(); }));
-    [refiAfterEl, refiAprEl, refiTermEl, refiCostsEl].forEach((el) => (el.oninput = () => { syncUrl(); renderRefi(); }));
+    showAvgEl.onchange = () => { saveNumbers(); update(); };
+    recastInputs.forEach((el) => (el.oninput = () => { saveNumbers(); renderRecast(); }));
+    [refiAfterEl, refiAprEl, refiTermEl, refiCostsEl].forEach((el) => (el.oninput = () => { saveNumbers(); renderRefi(); }));
     growthInputs.forEach((el) => (el.oninput = () => {
       if (followers.has(el)) followers.get(el).custom = el.value !== '';
-      syncUrl();
+      saveNumbers();
       renderGrowth();
     }));
     for (const el of followers.keys()) el.onchange = () => { syncGrowth(); renderGrowth(); }; // left empty: back to following
@@ -2362,27 +2400,34 @@
       const after = Math.max(0, parseInt(paymentNumEl.value) || 0) + (events.length ? 1 : 0);
       events.push({ after, amount: 10000, recast: false });
       followEvents = true;
-      syncUrl();
+      saveNumbers();
       renderEventRows();
       update();
     };
-    // Reset: open the page without parameters. A normal navigation, so Back returns to the numbers in the URL
+    // Reset: back to the default numbers on both sides, staying on the one shown
     document.getElementById('resetBtn').onclick = () => {
-      syncUrl();
-      location.assign(location.pathname + (loanMode ? '#type=loan' : ''));
+      writeStore(null);
+      showState({ mode: modeName() });
     };
-    // Another link opened in this tab, Back, or the # edited by hand: the browser doesn't reload for these by itself
+    // A link opened in this tab, or the # edited by hand: the browser doesn't reload for these by itself
     window.addEventListener('hashchange', () => location.reload());
-    // Open what the link sets
-    document.getElementById('recastBox').open = ['recast_after', 'recast_amount', 'recast_fee'].some((key) => params.has(key));
-    document.getElementById('refiBox').open = ['refi_after', 'refi_apr', 'refi_term', 'refi_costs'].some((key) => params.has(key));
-    document.getElementById('growthBox').open = ['invest', 'invest_apr', 'home', 'home_growth'].some((key) => params.has(key));
-    renderMore(num(otherEl) > 0 || num(extraMoEl) > 0);
-    renderEventRows();
-    update();
-    // Older ? link: move the numbers to the #, so that they are not sent again on reload or from a bookmark
-    if (['type', 'price', 'down', 'extra', 'paid', 'avg', ...[...urlInputs, ...urlOptional].map(([key]) => key)]
-      .some((key) => new URLSearchParams(location.search).has(key))) syncUrl();
+    // Numbers changed in another tab, or while this page was kept for the Back button: show the latest
+    const refresh = () => showState(readStore());
+    window.addEventListener('storage', (e) => { if (e.key === STORE_KEY || e.key === null) refresh(); });
+    window.addEventListener('pageshow', (e) => { if (e.persisted) refresh(); });
+
+    // Opened from a link: its numbers replace the saved ones of that side (mortgage or loan), then leave the address bar.
+    // Older links have the numbers after a ? instead of the #
+    const linkText = (location.hash.length > 1 ? location.hash : location.search).slice(1);
+    const linkParams = new URLSearchParams(linkText);
+    if (['type', 'price', 'down', 'extra', 'paid', 'avg', ...[...urlInputs, ...urlOptional].map(([key]) => key)].some((key) => linkParams.has(key))) {
+      const mode = linkParams.get('type') === 'loan' ? 'loan' : 'mortgage';
+      showState({ ...readStore(), mode, avg: linkParams.has('avg') && !['0', 'false'].includes(linkParams.get('avg')), [mode]: linkText });
+      saveNumbers();
+      history.replaceState(null, '', baseUrl);
+    } else {
+      refresh();
+    }
   </script>
 </body>
 </html>
